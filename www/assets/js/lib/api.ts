@@ -1,9 +1,10 @@
 import { isApiSuccessful } from "./util"
 import { captureException } from "@sentry/browser"
+import { SearchQueryParams } from "@mitodl/course-search-utils"
 import {
-  buildSearchQuery,
-  SearchQueryParams
-} from "@mitodl/course-search-utils"
+  buildLearnSearchUrl,
+  learnResponseToSearchResults
+} from "./learn_search"
 
 export const search = async (params: SearchQueryParams) => {
   // for now
@@ -11,19 +12,12 @@ export const search = async (params: SearchQueryParams) => {
   let results: any = {}
 
   try {
-    const body = buildSearchQuery(params)
-
-    const response = await fetch(process.env.SEARCH_API_URL, {
-      method:  "POST",
-      body:    JSON.stringify(body),
-      headers: new Headers({
-        "Content-Type": "application/json",
-        Accept:         "application/json"
-      })
+    const response = await fetch(buildLearnSearchUrl(params), {
+      headers: new Headers({ Accept: "application/json" })
     })
 
     if (isApiSuccessful(response.status)) {
-      results = await response.json()
+      results = learnResponseToSearchResults(await response.json(), params)
     } else {
       const additionalData = {
         tags: {

@@ -341,7 +341,6 @@ export default function SearchPage(props: SearchPageProps) {
                     >
                       <option value="">Relevance</option>
                       <option value={COURSENUM_SORT_FIELD}>MIT course #</option>
-                      <option value="-runs.best_start_date">Date</option>
                     </select>
                   </li>
                 ) : null}
