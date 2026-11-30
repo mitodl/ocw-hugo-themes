@@ -4,8 +4,7 @@ import sinon from "sinon"
 import {
   CONTENT_TYPE_PAGE,
   CONTENT_TYPE_PDF,
-  CONTENT_TYPE_VIDEO,
-  STATIC_THUMBNAIL_PATH_PREFIX
+  CONTENT_TYPE_VIDEO
 } from "./constants"
 
 import {
@@ -17,6 +16,9 @@ import {
   searchResultToLearningResource
 } from "./search"
 import { makeLearningResourceResult, makeCourseJSON } from "../factories/search"
+import fileThumbnail from "../../../../base-theme/assets/images/file_thumbnail.png"
+import pageThumbnail from "../../../../base-theme/assets/images/page_thumbnail.png"
+import pdfThumbnail from "../../../../base-theme/assets/images/pdf_thumbnail.png"
 
 describe("search library", () => {
   const sandbox = sinon.createSandbox()
@@ -26,23 +28,30 @@ describe("search library", () => {
   })
 
   //
-  ;[true, false].forEach(hasImageSrc => {
-    [CONTENT_TYPE_PAGE, CONTENT_TYPE_VIDEO, CONTENT_TYPE_PDF].forEach(
-      contentType => {
-        const fakeImgSrc = "http://fake/img.jpg"
+  ;[CONTENT_TYPE_PAGE, CONTENT_TYPE_VIDEO, CONTENT_TYPE_PDF].forEach(
+    contentType => {
+      it(`should return image_src for a ${contentType} result that has one`, () => {
         const result = {
-          image_src:    hasImageSrc ? fakeImgSrc : null,
+          image_src:    "http://fake/img.jpg",
           content_type: contentType
         }
-        it(`should return correct image for result w/content type ${contentType}, image_src ${result.image_src}`, () => {
-          const expectedSrc = hasImageSrc ?
-            result.image_src :
-            `${STATIC_THUMBNAIL_PATH_PREFIX}/${result.content_type}_thumbnail.png`
-          // @ts-expect-error We should loosen the function type or mock the result more
-          expect(getCoverImageUrl(result)).toBe(expectedSrc)
-        })
-      }
-    )
+        // @ts-expect-error We should loosen the function type or mock the result more
+        expect(getCoverImageUrl(result)).toBe(result.image_src)
+      })
+    }
+  )
+
+  //
+  ;[
+    [CONTENT_TYPE_PDF, pdfThumbnail],
+    [CONTENT_TYPE_PAGE, pageThumbnail],
+    ["file", fileThumbnail]
+  ].forEach(([contentType, thumbnail]) => {
+    it(`should return the bundled ${contentType} thumbnail for a result without image_src`, () => {
+      const result = { image_src: null, content_type: contentType }
+      // @ts-expect-error We should loosen the function type or mock the result more
+      expect(getCoverImageUrl(result)).toBe(thumbnail)
+    })
   })
 
   it("getCoverImageUrl should return RESOURCE_BASE_URL+image_src when set", () => {

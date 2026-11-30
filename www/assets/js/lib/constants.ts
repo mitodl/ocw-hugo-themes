@@ -495,5 +495,3 @@ export const FACET_ALIASES: Partial<
     "Music and Theater Arts": "Music"
   }
 }
-
-export const STATIC_THUMBNAIL_PATH_PREFIX = "/static_shared/images"

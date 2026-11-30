@@ -7,10 +7,17 @@ import {
 import SearchResult from "./SearchResult"
 
 import { makeLearningResourceResult } from "../factories/search"
-import { SEARCH_URL } from "../lib/constants"
+import {
+  CONTENT_TYPE_PDF,
+  CONTENT_TYPE_VIDEO,
+  SEARCH_URL
+} from "../lib/constants"
 import { getCoverImageUrl, searchResultToLearningResource } from "../lib/search"
 import { LearningResource } from "../LearningResources"
 import invariant from "tiny-invariant"
+import mobileVideoThumbnail from "../../../../base-theme/assets/images/mobile_video_thumbnail.png"
+import pdfThumbnail from "../../../../base-theme/assets/images/pdf_thumbnail.png"
+import videoPlayOverlay from "../../../../base-theme/assets/images/video_play_overlay.png"
 
 describe("SearchResult component", () => {
   const renderComponent = (object: LearningResource) =>
@@ -59,6 +66,38 @@ describe("SearchResult component", () => {
     expect(
       screen.getByText(object.topics[0].name, { exact: false })
     ).toBeInTheDocument()
+  })
+
+  it("should render the bundled thumbnail for a resource without image_src", () => {
+    const object = searchResultToLearningResource(
+      makeLearningResourceResult(LearningResourceType.ResourceFile, {
+        image_src:    "",
+        content_type: CONTENT_TYPE_PDF
+      })
+    )
+    renderComponent(object)
+
+    const coverImage = screen.getByTestId("cover-image").querySelector("img")
+    expect(coverImage).toHaveAttribute("src", pdfThumbnail)
+  })
+
+  it("should render the bundled play overlay and mobile icon for a video resource", () => {
+    const object = searchResultToLearningResource(
+      makeLearningResourceResult(LearningResourceType.ResourceFile, {
+        content_type: CONTENT_TYPE_VIDEO
+      })
+    )
+    renderComponent(object)
+
+    const coverImageRoot = screen.getByTestId("cover-image")
+    expect(coverImageRoot.querySelector(".video-play-icon")).toHaveAttribute(
+      "src",
+      videoPlayOverlay
+    )
+    expect(coverImageRoot.querySelector(".mobile-video-icon")).toHaveAttribute(
+      "src",
+      mobileVideoThumbnail
+    )
   })
 
   //
