@@ -44,7 +44,7 @@ describe("initPostHog", () => {
         capture_pageview: true,
         autocapture:      true,
         persistence:      "localStorage+cookie",
-        person_profiles:  "always",
+        person_profiles:  "identified_only",
         loaded:           expect.any(Function)
       })
     )

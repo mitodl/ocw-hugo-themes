@@ -26,7 +26,10 @@ export function initPostHog(): typeof posthog {
       // sharing it with every other site there.
       cross_subdomain_cookie:       false,
       persistence:                  "localStorage+cookie",
-      person_profiles:              "always",
+      // OCW never calls posthog.identify(), so "always" would create a person
+      // profile for every anonymous visitor and bill each of their events as
+      // an identified event.
+      person_profiles:              "identified_only",
       loaded:                       function() {
         posthog.reloadFeatureFlags()
         console.log("PostHog loaded successfully")
