@@ -125,7 +125,8 @@ jobs:
         if: ${{ steps.aws-credentials.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: aws s3 sync "$PREVIEW_DIR/" "s3://ocw-content-test-qa$PREVIEW_PATH/" --delete --only-show-errors
+        # Fastly keeps test-qa files that have no Cache-Control for a day. One minute lets a new push show up.
+        run: aws s3 sync "$PREVIEW_DIR/" "s3://ocw-content-test-qa$PREVIEW_PATH/" --delete --only-show-errors --cache-control "max-age=60"
 
       - name: Set comment body
         id: set-comment-body
