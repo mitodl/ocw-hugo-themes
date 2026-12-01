@@ -18,12 +18,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      preview-uploaded: ${{ steps.upload-preview.outcome == 'success' }}
     permissions:
       contents: read
-      id-token: write
-      pull-requests: write
     env:
       # One folder laid out like production: www at the root, courses under courses/
       PREVIEW_DIR: ${{ github.workspace }}/../preview
@@ -110,9 +106,46 @@ jobs:
           # links come out with no host.
           COURSE_V3_CANONICAL_DOMAIN: learn.mit.edu
 
-      # The preview is best-effort, so an AWS outage cannot block merging
+      # Only the publish job can assume the AWS role, so the build above never sees an OIDC token
+      - name: Pack preview
+        run: tar -C "$PREVIEW_DIR" -cf "$GITHUB_WORKSPACE/preview.tar" .
+
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: preview
+          path: preview.tar
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      preview-uploaded: ${{ steps.upload-preview.outcome == 'success' }}
+    permissions:
+      id-token: write
+      pull-requests: write
+    env:
+      PREVIEW_DIR: ${{ github.workspace }}/preview
+    steps:
+      # The preview is best-effort, so an artifact or AWS outage cannot block merging
+      - name: Download preview artifact
+        id: download-preview
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          name: preview
+
+      - name: Unpack preview
+        if: ${{ steps.download-preview.outcome == 'success' }}
+        run: mkdir -p "$PREVIEW_DIR" && tar -C "$PREVIEW_DIR" -xf "$GITHUB_WORKSPACE/preview.tar"
+
       - name: Configure AWS credentials
         id: aws-credentials
+        if: ${{ steps.download-preview.outcome == 'success' }}
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         continue-on-error: true
         timeout-minutes: 5
@@ -166,9 +199,9 @@ jobs:
           body: ${{ steps.set-comment-body.outputs.body }}
 
   lighthouse:
-    needs: build
+    needs: publish
     runs-on: ubuntu-latest
-    if: ${{ needs.build.outputs.preview-uploaded == 'true' }}
+    if: ${{ needs.publish.outputs.preview-uploaded == 'true' }}
     permissions:
       contents: read
       pull-requests: write
