@@ -1,16 +1,28 @@
+{{/*
+  site.Params.urlprefix (env HUGO_PARAMS_URLPREFIX, e.g. /previews/pr-1900) serves
+  the build from a folder below the host root. Paths that already start with it
+  are left alone: webpack manifest entries (via WEBPACK_PUBLIC_PATH) and
+  .RelPermalink (via baseURL) carry it already.
+*/}}
+{{- $path := printf "/%s" (strings.TrimPrefix "/" .) -}}
+{{- with site.Params.urlprefix -}}
+  {{- if not (hasPrefix $path (printf "%s/" .)) -}}
+    {{- $path = printf "%s%s" . $path -}}
+  {{- end -}}
+{{- end -}}
 {{- if eq site.BaseURL "" -}}
   {{/* No BaseURL is defined */}}
   {{- errorf "No BaseURL has been defined, please check our configuration" -}}
 {{- else if hasPrefix site.BaseURL "/" -}}
-  {{/* BaseURL is relative to the root, so simply prefix what's passed in with "/" */}}
-  {{- printf "/%s" (strings.TrimPrefix "/" .) -}}
+  {{/* BaseURL is relative to the root, so simply return the root-relative path */}}
+  {{- $path -}}
 {{- else if hasPrefix site.BaseURL "http" -}}
   {{/* A fully qualified BaseURL is set, so disassemble it and construct the root URL */}}
   {{- $baseUrl := urls.Parse site.BaseURL -}}
   {{- if or (eq $baseUrl.Scheme nil) (eq $baseUrl.Host nil) -}}
-    {{- printf "%s/%s" (strings.TrimSuffix "/" site.BaseURL) (strings.TrimPrefix "/" .) -}}
+    {{- printf "%s/%s" (strings.TrimSuffix "/" site.BaseURL) (strings.TrimPrefix "/" $path) -}}
   {{- else -}}
-    {{- printf "%s://%s/%s" $baseUrl.Scheme $baseUrl.Host (strings.TrimPrefix "/" .) -}}
+    {{- printf "%s://%s/%s" $baseUrl.Scheme $baseUrl.Host (strings.TrimPrefix "/" $path) -}}
   {{- end -}}
 {{- else -}}
   {{/* A BaseURL value that doesn't start with "/" or "http" is not valid */}}
