@@ -21,10 +21,9 @@
           </div>
           <div class="carousel-inner d-flex {{ if not $isMobile }}container{{ end }} mt-2 px-0">
             {{ range $index, $courseItem := $courses }}
-              {{- $coursePath := printf "/%s" (strings.TrimPrefix "/" $courseItem.id) -}}
-              {{- $urlPath := partial "site_root_url.html" $coursePath -}}
-              {{- /* STATIC_API_BASE_URL does not serve site.Params.urlprefix, so fetch the unprefixed path. */ -}}
-              {{- $url := delimit (slice (strings.TrimSuffix "/" $staticApiBaseUrl) $coursePath "/data.json") "" -}}
+              {{- $urlPath := printf "/%s" (strings.TrimPrefix "/" $courseItem.id) -}}
+              {{- /* STATIC_API_BASE_URL does not serve site.Params.urlprefix, so fetch the unprefixed path. course_carousel_card.html adds the prefix to its links. */ -}}
+              {{- $url := delimit (slice (strings.TrimSuffix "/" $staticApiBaseUrl) $urlPath "/data.json") "" -}}
               {{ with try (resources.GetRemote $url) }}
                 {{ with .Err }}
                   {{ errorf "Failed to fetch featured course info from %v with error %v" $url . }}
