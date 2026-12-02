@@ -8,6 +8,7 @@ import {
 import userEvent from "@testing-library/user-event"
 import SearchFilterDrawer from "./SearchFilterDrawer"
 import * as hooks from "../hooks/util"
+import mitOlLogo from "../../../../base-theme/assets/images/mit_ol.svg"
 
 jest.mock("./FacetDisplay", () => {
   return {
@@ -56,6 +57,10 @@ describe("SearchFilterDrawer component", () => {
 
     const facetDisplay = screen.getByTestId("facet-display")
     expect(facetDisplay).toBeInTheDocument()
+    expect(screen.getByAltText("MIT Open Learning")).toHaveAttribute(
+      "src",
+      mitOlLogo
+    )
 
     expect(screen.queryByText(/filter/i)).not.toBeInTheDocument()
     expect(
