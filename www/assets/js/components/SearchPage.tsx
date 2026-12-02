@@ -3,7 +3,6 @@ import InfiniteScroll from "react-infinite-scroller"
 import {
   Aggregations,
   useCourseSearch,
-  serializeSort,
   LearningResourceType,
   Facets
 } from "@mitodl/course-search-utils"
@@ -16,10 +15,10 @@ import SearchFilterDrawer from "./SearchFilterDrawer"
 import Loading, { Spinner } from "./Loading"
 
 import { search } from "../lib/api"
+import { LEARN_RESULT_WINDOW } from "../lib/learn_search"
 import { searchResultToLearningResource } from "../lib/search"
 import { expandFacetAliases, mergeAliasedAggregations } from "../lib/facets"
 import {
-  COURSENUM_SORT_FIELD,
   CONTACT_URL,
   SEARCH_COMPACT_UI,
   DEFAULT_UI_PAGE_SIZE,
@@ -34,11 +33,6 @@ const COURSE_FACETS: FacetManifest = [
   ["level", "Level", false, false],
   ["topics", "Topics", true, false],
   ["course_feature_tags", "Features", true, false]
-]
-
-const RESOURCE_FACETS: FacetManifest = [
-  ["resource_type", "Resource Types", true, false],
-  ["topics", "Topics", true, false]
 ]
 
 interface Result {
@@ -59,10 +53,6 @@ export default function SearchPage(props: SearchPageProps) {
   const [searchApiFailed, setSearchApiFailed] = useState(false)
   const [requestInFlight, setRequestInFlight] = useState(false)
 
-  const isResourceSearch = (activeFacets: Facets) => {
-    return activeFacets.type?.includes(LearningResourceType.ResourceFile)
-  }
-
   const runSearch = useCallback(
     async (
       text: string,
@@ -72,16 +62,12 @@ export default function SearchPage(props: SearchPageProps) {
       ui: any // eslint-disable-line @typescript-eslint/no-explicit-any
     ) => {
       activeFacets["offered_by"] = [OCW_PLATFORM]
-      if (activeFacets?.type && activeFacets.type.length > 1) {
-        // Default is LR_TYPE_ALL, don't want that here. course or resourcefile only
-        activeFacets["type"] = [LearningResourceType.Course]
-      }
+      // The page only searches courses. Older links to the Resources tab
+      // (type=resourcefile) get the course search too.
+      activeFacets["type"] = [LearningResourceType.Course]
       const pageSize = getPageSizeFromUIParam(ui)
 
-      const relevantFacets = isResourceSearch(activeFacets) ?
-        RESOURCE_FACETS :
-        COURSE_FACETS
-      const allowedAggregations = relevantFacets.map(facet => facet[0])
+      const allowedAggregations = COURSE_FACETS.map(facet => facet[0])
 
       setRequestInFlight(true)
       const newResults = await search({
@@ -162,14 +148,11 @@ export default function SearchPage(props: SearchPageProps) {
     facetOptions,
     onUpdateFacets,
     updateText,
-    updateSort,
     loadMore,
     text,
-    sort,
     activeFacets,
     onSubmit,
     from,
-    toggleFacets,
     toggleFacet,
     clearAllFilters,
     acceptSuggestion,
@@ -186,38 +169,6 @@ export default function SearchPage(props: SearchPageProps) {
     history
   )
 
-  const toggleResourceSearch = useCallback(
-    (nextResourceFilterState: boolean) => async () => {
-      if (isResourceSearch(activeFacets) === nextResourceFilterState) {
-        // Immediately return in case the user clicks and already active facet.
-        // Github issue https://github.com/mitodl/ocw-hugo-themes/issues/105
-        return
-      }
-      const toggledFacets: [string, string, boolean][] = [
-        ["type", LearningResourceType.ResourceFile, nextResourceFilterState],
-        ["type", LearningResourceType.Course, !nextResourceFilterState]
-      ]
-      // Remove any facets not relevant to the new search type
-      const newFacets: Map<string, string> = new Map(
-        // @ts-expect-error We should clean this up. It works because Map constructor is ignoring everything except 0th, 1st item in the entries array.
-        nextResourceFilterState ? RESOURCE_FACETS : COURSE_FACETS
-      )
-
-      Object.entries(activeFacets).forEach(([key, list]) => {
-        if (!newFacets.has(key) && !emptyOrNil(list)) {
-          list.forEach((value: string) => {
-            toggledFacets.push([key, value, false])
-          })
-        }
-      })
-      toggleFacets(toggledFacets)
-    },
-    [toggleFacets, activeFacets]
-  )
-
-  const facetMap = isResourceSearch(activeFacets) ?
-    RESOURCE_FACETS :
-    COURSE_FACETS
   const pageSize = getPageSizeFromUIParam(ui)
   return (
     <div className="search-page w-100">
@@ -245,7 +196,7 @@ export default function SearchPage(props: SearchPageProps) {
         </div>
         <div className="row search-filter-drawer mx-auto px-lg-6">
           <SearchFilterDrawer
-            facetMap={facetMap}
+            facetMap={COURSE_FACETS}
             facetOptions={facetOptions}
             activeFacets={activeFacets}
             onUpdateFacets={onUpdateFacets}
@@ -254,11 +205,7 @@ export default function SearchPage(props: SearchPageProps) {
             updateUI={updateUI}
           />
           <div className="search-results-area col-12 col-lg-9 pb-2 pt-2 pr-lg-0">
-            <div
-              className={`search-toggle ${
-                isResourceSearch(activeFacets) ? "nofacet" : "facet"
-              }`}
-            >
+            <div className="search-toggle facet">
               {!emptyOrNil(suggestions) ? (
                 <div className="row suggestions">
                   Did you mean
@@ -295,26 +242,7 @@ export default function SearchPage(props: SearchPageProps) {
               ) : null}
               <ul className="nav pl-2 pb-2 d-flex flex-direction-row mb-1">
                 <li className="nav-item flex-grow-0">
-                  <button
-                    className={`nav-link search-nav ${
-                      isResourceSearch(activeFacets) ? "" : "active"
-                    }`}
-                    type="button"
-                    onClick={toggleResourceSearch(false)}
-                  >
-                    Courses
-                  </button>
-                </li>
-                <li className="nav-item flex-grow-0">
-                  <button
-                    className={`nav-link search-nav ${
-                      isResourceSearch(activeFacets) ? "active" : ""
-                    }`}
-                    type="button"
-                    onClick={toggleResourceSearch(true)}
-                  >
-                    Resources
-                  </button>
+                  <span className="nav-link search-nav active">Courses</span>
                 </li>
                 <li
                   aria-live="polite"
@@ -328,22 +256,6 @@ export default function SearchPage(props: SearchPageProps) {
                     </span>
                   ) : null}
                 </li>
-                {!isResourceSearch(activeFacets) ? (
-                  <li className="sort-nav-item nav-item d-flex align-items-center justify-content-end">
-                    <label className="mb-0" htmlFor="sort-dropdown">
-                      Sort by
-                    </label>
-                    <select
-                      id="sort-dropdown"
-                      value={serializeSort(sort)}
-                      onChange={updateSort}
-                      className="ml-2 sort-dropdown"
-                    >
-                      <option value="">Relevance</option>
-                      <option value={COURSENUM_SORT_FIELD}>MIT course #</option>
-                    </select>
-                  </li>
-                ) : null}
                 <div className="layout-buttons layout-buttons-desktop">
                   <button
                     onClick={() => updateUI(null)}
@@ -374,7 +286,7 @@ export default function SearchPage(props: SearchPageProps) {
             </div>
             {/* @ts-expect-error: react-infinite-scroller types are outdated for React 18; runtime is correct */}
             <InfiniteScroll
-              hasMore={from + pageSize < total}
+              hasMore={from + pageSize < Math.min(total, LEARN_RESULT_WINDOW)}
               loadMore={loadMore}
               initialLoad={false}
               loader={

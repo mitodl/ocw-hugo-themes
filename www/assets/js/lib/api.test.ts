@@ -27,7 +27,7 @@ describe("API module", () => {
     const [url, options] = mockFetch.mock.calls[0]
     const { origin, pathname, searchParams } = new URL(url as string)
     expect(`${origin}${pathname}`).toBe(
-      "https://api.learn.example.com/api/v1/learning_resources_search/"
+      "https://api.learn.example.com/api/v0/vector_learning_resources_search/"
     )
     expect(searchParams.get("q")).toBe("my text!")
     expect((options?.headers as Headers).get("Accept")).toBe("application/json")

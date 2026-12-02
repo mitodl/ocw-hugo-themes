@@ -1,13 +1,15 @@
 /* eslint-disable camelcase */
 
 /**
- * Runs the search page's searches against MIT Learn's search API.
+ * Runs the search page's course searches against MIT Learn's vector search
+ * API, the one learn.mit.edu's own search page uses.
  *
  * The search page and course-search-utils were built for the open.mit.edu
  * search API: they describe a search as `SearchQueryParams` and read results
  * shaped like an Elasticsearch response of open.mit.edu documents. This module
- * turns those params into a request to Learn's v1 search endpoints, and turns
- * Learn's response back into that shape, so the rest of the page is unchanged.
+ * turns those params into a request to Learn's vector search endpoint, and
+ * turns Learn's response back into that shape, so the rest of the page is
+ * unchanged.
  */
 import {
   Aggregation,
@@ -16,18 +18,20 @@ import {
 } from "@mitodl/course-search-utils"
 
 import departments from "../../../../base-theme/data/departments.json"
-import { COURSENUM_SORT_FIELD, LEARN_TOPICS, OCW_PLATFORM } from "./constants"
+import { LEARN_TOPICS, OCW_PLATFORM } from "./constants"
 
-/** Our facet name -> Learn's filter and aggregation name, per endpoint. */
+/**
+ * Learn's vector search refuses requests past its first 1,000 results
+ * (offset + limit), so the page stops loading more results there.
+ */
+export const LEARN_RESULT_WINDOW = 1000
+
+/** Our facet name -> Learn's filter and aggregation name. */
 const COURSE_FACETS: Record<string, string> = {
   department_name:     "department",
   level:               "level",
   topics:              "topic",
   course_feature_tags: "course_feature"
-}
-const RESOURCE_FACETS: Record<string, string> = {
-  resource_type: "content_feature_type",
-  topics:        "topic"
 }
 
 /** We show level and department names; Learn uses codes and department numbers. */
@@ -56,41 +60,21 @@ const FROM_LEARN_VALUES: Record<string, Record<string, string>> = {
 const LEARN_TOPIC_NAMES = new Set(LEARN_TOPICS)
 
 /**
- * Learn's defaults for text searches (phrase matching, a minimum score, and
- * lower rankings for older or less complete OCW courses) find far fewer courses
- * than open.mit.edu did: 76 instead of 1,370 for "linear algebra". These
- * settings match open's any-word matching and unweighted ranking.
+ * The Learn API URL for a course search. Learn's vector search has no MIT
+ * course number sort, so any sort the page asks for is left out.
  */
-const COURSE_TEXT_SEARCH_SETTINGS: Record<string, string> = {
-  search_mode:                "hybrid",
-  min_score:                  "0",
-  yearly_decay_percent:       "0",
-  max_incompleteness_penalty: "0"
-}
-
-const isResourceSearch = ({ activeFacets }: SearchQueryParams): boolean =>
-  activeFacets?.type?.includes(LearningResourceType.ResourceFile) ?? false
-
-/** The Learn API URL for a search: course search, or content file search on the Resources tab. */
 export const buildLearnSearchUrl = (params: SearchQueryParams): string => {
-  const {
-    text,
-    from,
-    size,
-    sort,
-    activeFacets = {},
-    aggregations = []
-  } = params
-  const resourceSearch = isResourceSearch(params)
-  const facets = resourceSearch ? RESOURCE_FACETS : COURSE_FACETS
+  const { text, from, size, activeFacets = {}, aggregations = [] } = params
   const searchText = text?.trim()
 
-  const query = new URLSearchParams({ platform: "ocw" })
-  if (!resourceSearch) {
-    query.append("resource_type", "course")
-  }
+  const query = new URLSearchParams({
+    platform:      "ocw",
+    resource_type: "course"
+  })
   if (searchText) {
     query.append("q", searchText)
+    // Keyword and meaning-based matching together, as on learn.mit.edu.
+    query.append("hybrid_search", "true")
   }
   query.append("offset", String(from ?? 0))
   if (size) {
@@ -98,7 +82,7 @@ export const buildLearnSearchUrl = (params: SearchQueryParams): string => {
   }
 
   Object.entries(activeFacets).forEach(([facet, values]) => {
-    const learnName = facets[facet]
+    const learnName = COURSE_FACETS[facet]
     if (!learnName || !values) {
       return
     }
@@ -121,36 +105,13 @@ export const buildLearnSearchUrl = (params: SearchQueryParams): string => {
   })
 
   aggregations.forEach(facet => {
-    if (facets[facet]) {
-      query.append("aggregations", facets[facet])
+    if (COURSE_FACETS[facet]) {
+      query.append("aggregations", COURSE_FACETS[facet])
     }
   })
 
-  if (resourceSearch) {
-    if (!searchText) {
-      // With no search text Learn's default order starts with about 200
-      // untitled course files; newest first avoids them.
-      query.append("sortby", "-id")
-    }
-  } else {
-    if (sort?.field === COURSENUM_SORT_FIELD) {
-      query.append(
-        "sortby",
-        sort.option === "desc" ? "-mitcoursenumber" : "mitcoursenumber"
-      )
-    }
-    if (searchText) {
-      Object.entries(COURSE_TEXT_SEARCH_SETTINGS).forEach(([key, value]) =>
-        query.append(key, value)
-      )
-    }
-  }
-
-  const endpoint = resourceSearch ?
-    "content_file_search" :
-    "learning_resources_search"
   const baseUrl = (process.env.MIT_LEARN_API_BASE_URL ?? "").replace(/\/$/, "")
-  return `${baseUrl}/api/v1/${endpoint}/?${query}`
+  return `${baseUrl}/api/v0/vector_learning_resources_search/?${query}`
 }
 
 interface LearnBucket {
@@ -192,20 +153,6 @@ export interface LearnCourse {
   course_feature: string[] | null
   course: { course_numbers: LearnCourseNumber[] } | null
   runs: LearnRun[]
-}
-
-export interface LearnContentFile {
-  id: number
-  title: string | null
-  content_title: string | null
-  description: string | null
-  url: string | null
-  content_type: string
-  image_src: string | null
-  course_number: string[] | null
-  run_title: string | null
-  run_slug: string | null
-  topics: LearnTopic[]
 }
 
 export interface LearnSearchResponse<Result> {
@@ -250,14 +197,14 @@ const toPlainText = (html: string | null | undefined): string => {
   return text.replace(/\s+/g, " ").trim()
 }
 
-/** Single-digit departments sort zero-padded ("6.006" as "06.006"), as in Learn's MIT course # sort. */
+/** Single-digit departments sort zero-padded ("6.006" as "06.006"), as MIT orders course numbers. */
 const sortableCourseNumber = (number: string) =>
   /^\d\./.test(number) ? `0${number}` : number
 
 /**
  * The course number a result shows. As open.mit.edu did, with departments
  * selected this is the course's number in those departments (5.95J shows as
- * 18.094J under Mathematics), which is also what MIT course # sorts by.
+ * 18.094J under Mathematics), the lowest first when it has several.
  */
 const displayedCourseNumber = (
   numbers: LearnCourseNumber[],
@@ -311,28 +258,11 @@ const toCourseDocument = (
   }))
 })
 
-/** A Learn content file as an open.mit.edu resource file document. */
-const toResourceDocument = (file: LearnContentFile) => ({
-  id:                file.id,
-  object_type:       LearningResourceType.ResourceFile,
-  title:             file.title || file.content_title || "",
-  content_title:     file.content_title || file.title || "",
-  short_description: toPlainText(file.description),
-  url:               toSitePath(file.url),
-  content_type:      file.content_type,
-  image_src:         toSitePath(file.image_src),
-  coursenum:         file.course_number?.[0] ?? "",
-  run_title:         file.run_title ?? "",
-  run_slug:          file.run_slug ?? "",
-  topics:            file.topics.map(topic => topic.name)
-})
-
 const toAggregations = (
-  learnAggregations: Record<string, LearnBucket[]>,
-  facets: Record<string, string>
+  learnAggregations: Record<string, LearnBucket[]>
 ): Record<string, Aggregation> =>
   Object.fromEntries(
-    Object.entries(facets)
+    Object.entries(COURSE_FACETS)
       .filter(([, learnName]) => learnAggregations[learnName])
       .map(([facet, learnName]) => [
         facet,
@@ -345,30 +275,31 @@ const toAggregations = (
       ])
   )
 
+/**
+ * With search text, Learn's vector search ignores offset and limit and
+ * returns every match at once, so the page's pages are cut from that.
+ */
+const pageOfResults = (
+  results: LearnCourse[],
+  { from = 0, size }: SearchQueryParams
+): LearnCourse[] =>
+  size && results.length > size ? results.slice(from, from + size) : results
+
 /** Learn's response in the shape of an open.mit.edu search response. */
 export const learnResponseToSearchResults = (
-  data: LearnSearchResponse<LearnCourse | LearnContentFile>,
+  data: LearnSearchResponse<LearnCourse>,
   params: SearchQueryParams
 ) => {
-  const resourceSearch = isResourceSearch(params)
   const departmentNumbers = (params.activeFacets?.department_name ?? [])
     .map(title => DEPARTMENT_NUMBERS[title])
     .filter(Boolean)
-  const hits = resourceSearch ?
-    (data.results as LearnContentFile[])
-    // A few Learn content files (mostly course .md files) have no title.
-      .filter(file => file.title || file.content_title)
-      .map(file => ({ _source: toResourceDocument(file) })) :
-    (data.results as LearnCourse[]).map(course => ({
-      _source: toCourseDocument(course, departmentNumbers)
-    }))
+  const hits = pageOfResults(data.results, params).map(course => ({
+    _source: toCourseDocument(course, departmentNumbers)
+  }))
 
   return {
     hits:         { total: data.count, hits },
-    aggregations: toAggregations(
-      data.metadata?.aggregations ?? {},
-      resourceSearch ? RESOURCE_FACETS : COURSE_FACETS
-    ),
-    suggest: data.metadata?.suggest ?? []
+    aggregations: toAggregations(data.metadata?.aggregations ?? {}),
+    suggest:      data.metadata?.suggest ?? []
   }
 }
