@@ -53,12 +53,6 @@ const defaultCourseFacets = {
   offered_by: ["OCW"]
 }
 
-const defaultResourceFacets = {
-  ...INITIAL_FACET_STATE,
-  type:       [LearningResourceType.ResourceFile],
-  offered_by: ["OCW"]
-}
-
 describe("SearchPage component", () => {
   const renderComponent = (searchParam = "") => {
     const initialEntry: InitialEntry = { search: searchParam }
@@ -155,55 +149,26 @@ describe("SearchPage component", () => {
     expect(searchResults.length).toBe(DEFAULT_UI_PAGE_SIZE)
   })
 
-  test("the user can switch to resource search", async () => {
-    const parameters = {
-      text:         "Math 101",
-      activeFacets: {
-        topics:              ["Mathematics"],
-        course_feature_tags: ["Exams", "Problem Set Solutions"]
-      }
-    }
-    const searchString = serializeSearchParams(parameters)
+  test("searches courses for links to the old Resources tab", async () => {
+    const searchString = serializeSearchParams({
+      text:         "fourier",
+      activeFacets: { type: [LearningResourceType.ResourceFile] }
+    })
     renderComponent(searchString)
     await resolveSearch()
 
-    await user.click(screen.getByRole("button", { name: "Resources" }))
-
-    await resolveSearch()
-
-    expect(spySearch.mock.calls).toEqual([
-      [
-        {
-          text:         parameters.text,
-          from:         0,
-          size:         DEFAULT_UI_PAGE_SIZE,
-          activeFacets: { ...defaultCourseFacets, ...parameters.activeFacets },
-          sort:         null,
-          aggregations: [
-            "department_name",
-            "level",
-            "topics",
-            "course_feature_tags"
-          ]
-        }
-      ],
-      [
-        {
-          text:         parameters.text,
-          from:         0,
-          size:         DEFAULT_UI_PAGE_SIZE,
-          activeFacets: {
-            ...defaultResourceFacets,
-            ...{ topics: ["Mathematics"] }
-          },
-          sort:         null,
-          aggregations: ["resource_type", "topics"]
-        }
-      ]
+    expect(spySearch.mock.calls[0][0].activeFacets?.type).toEqual([
+      LearningResourceType.Course
     ])
-
-    const searchResults = screen.getAllByRole("article")
-    expect(searchResults.length).toBe(DEFAULT_UI_PAGE_SIZE)
+    expect(spySearch.mock.calls[0][0].aggregations).toEqual([
+      "department_name",
+      "level",
+      "topics",
+      "course_feature_tags"
+    ])
+    expect(
+      screen.queryByRole("button", { name: "Resources" })
+    ).not.toBeInTheDocument()
   })
 
   test("should show suggestions if present on the search result", async () => {
@@ -242,24 +207,19 @@ describe("SearchPage component", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("should allow the user to toggle sort", async () => {
-    const sortParam = "-sortablefieldname"
-    const parameters = {
-      sort: { field: sortParam, option: "asc" }
-    }
-    const searchString = serializeSearchParams(parameters)
-    renderComponent(searchString)
+  it("has no sort control, since Learn can't sort by MIT course number", async () => {
+    renderComponent(
+      serializeSearchParams({
+        sort: {
+          field:  "department_course_numbers.sort_coursenum",
+          option: "asc"
+        }
+      })
+    )
     await resolveSearch()
 
-    const sortSelect = screen.getByRole("combobox", { name: "Sort by" })
-
-    const sortOptions = Array.from(sortSelect.querySelectorAll("option")).map(
-      opt => opt.value
-    )
-    await user.selectOptions(sortSelect, sortOptions[1])
-
-    expect(spySearch).toHaveBeenCalledTimes(2)
-    expect(spySearch.mock.calls[1][0].text).toBe("")
+    expect(screen.queryByText("Sort by")).not.toBeInTheDocument()
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument()
   })
 
   it("should allow the user to toggle the layout", async () => {
@@ -287,30 +247,6 @@ describe("SearchPage component", () => {
       .closest(".results-total")
     expect(resultsContainer).toHaveAttribute("aria-live", "polite")
     expect(resultsContainer).toHaveAttribute("aria-atomic", "true")
-  })
-
-  //
-  ;(
-    [
-      [LearningResourceType.Course, true],
-      [LearningResourceType.ResourceFile, false]
-    ] as const
-  ).forEach(([type, sortExists]) => {
-    it(`${
-      sortExists ? "should" : "shouldn't"
-    } show the sort option if the user is on the ${type} page`, async () => {
-      const parameters = {
-        activeFacets: {
-          type: [type]
-        }
-      }
-      const searchString = serializeSearchParams(parameters)
-      renderComponent(searchString)
-      await resolveSearch()
-
-      const sortByText = screen.queryByText("Sort by")
-      expect(!!sortByText).toBe(sortExists)
-    })
   })
 
   it("should show spinner when searching", async () => {

@@ -4,7 +4,6 @@ import { LearningResourceType } from "@mitodl/course-search-utils"
 import { COURSENUM_SORT_FIELD } from "./constants"
 import {
   buildLearnSearchUrl,
-  LearnContentFile,
   LearnCourse,
   learnResponseToSearchResults
 } from "./learn_search"
@@ -66,23 +65,6 @@ const learnCourse = (overrides: Partial<LearnCourse> = {}): LearnCourse => ({
   ...overrides
 })
 
-const learnFile = (
-  overrides: Partial<LearnContentFile> = {}
-): LearnContentFile => ({
-  id:            9,
-  title:         "Lecture 8: Fourier Transform",
-  content_title: "Lecture 8: Fourier Transform",
-  description:   "<p><strong>Topics covered:</strong> transforms</p>",
-  url:           "https://ocw.mit.edu/courses/res-6-007-spring-2011/resources/lecture-8/",
-  content_type:  "video",
-  image_src:     "https://i.ytimg.com/vi/abc/hqdefault.jpg",
-  course_number: ["RES.6-007"],
-  run_title:     "Signals and Systems",
-  run_slug:      "courses/res-6-007-spring-2011",
-  topics:        [{ name: "Engineering" }],
-  ...overrides
-})
-
 const toLearningResource = (source: unknown) =>
   searchResultToLearningResource(source as LearningResourceResult)
 
@@ -96,7 +78,7 @@ describe("Learn search adapter", () => {
   })
 
   describe("buildLearnSearchUrl", () => {
-    it("searches OCW courses with Learn's filters, counts and sort", () => {
+    it("searches OCW courses with Learn's vector search, filters and counts", () => {
       const { endpoint, query } = parse(
         buildLearnSearchUrl({
           text:         " linear algebra ",
@@ -120,10 +102,13 @@ describe("Learn search adapter", () => {
         })
       )
 
-      expect(endpoint).toBe(`${API_BASE_URL}/api/v1/learning_resources_search/`)
+      expect(endpoint).toBe(
+        `${API_BASE_URL}/api/v0/vector_learning_resources_search/`
+      )
       expect(query.get("platform")).toBe("ocw")
       expect(query.get("resource_type")).toBe("course")
       expect(query.get("q")).toBe("linear algebra")
+      expect(query.get("hybrid_search")).toBe("true")
       expect(query.get("offset")).toBe("20")
       expect(query.get("limit")).toBe("10")
       // "Music and Theater Arts" is an old open.mit.edu name with no Learn number
@@ -139,72 +124,39 @@ describe("Learn search adapter", () => {
         "topic",
         "course_feature"
       ])
-      expect(query.get("sortby")).toBe("-mitcoursenumber")
-      expect(query.get("search_mode")).toBe("best_fields")
-      expect(query.get("min_score")).toBe("0")
-      expect(query.get("yearly_decay_percent")).toBe("0")
-      expect(query.get("max_incompleteness_penalty")).toBe("0")
+      // Learn's vector search has no MIT course number sort
+      expect(query.has("sortby")).toBe(false)
       expect(query.has("offered_by")).toBe(false)
       expect(query.has("type")).toBe(false)
     })
 
-    it("leaves out the text settings and unsupported sorts when there's no text", () => {
+    it("leaves out the search text settings when there's no text", () => {
       const { query } = parse(
         buildLearnSearchUrl({
           text:         "   ",
           from:         0,
           size:         50,
-          sort:         { field: "runs.best_start_date", option: "desc" },
           activeFacets: { type: [LearningResourceType.Course] }
         })
       )
 
       expect(query.has("q")).toBe(false)
-      expect(query.has("sortby")).toBe(false)
-      expect(query.has("search_mode")).toBe(false)
+      expect(query.has("hybrid_search")).toBe(false)
       expect(query.get("limit")).toBe("50")
     })
 
-    it("searches content files on the Resources tab", () => {
-      const { endpoint, query } = parse(
-        buildLearnSearchUrl({
-          text:         "fourier",
-          from:         0,
-          size:         10,
-          sort:         { field: COURSENUM_SORT_FIELD, option: "asc" },
-          activeFacets: {
-            type:          [LearningResourceType.ResourceFile],
-            offered_by:    ["OCW"],
-            resource_type: ["Lecture Notes"],
-            topics:        ["Mathematics"]
-          },
-          aggregations: ["resource_type", "topics"]
-        })
-      )
-
-      expect(endpoint).toBe(`${API_BASE_URL}/api/v1/content_file_search/`)
-      expect(query.get("platform")).toBe("ocw")
-      expect(query.get("q")).toBe("fourier")
-      expect(query.has("resource_type")).toBe(false)
-      expect(query.getAll("content_feature_type")).toEqual(["Lecture Notes"])
-      expect(query.getAll("topic")).toEqual(["Mathematics"])
-      expect(query.getAll("aggregations")).toEqual([
-        "content_feature_type",
-        "topic"
-      ])
-      // content_file_search rejects the course text settings and sorts
-      expect(query.has("sortby")).toBe(false)
-      expect(query.has("search_mode")).toBe(false)
-    })
-
-    it("lists the newest files first when browsing resources without text", () => {
+    it("ignores filters for the removed Resources tab", () => {
       const { query } = parse(
         buildLearnSearchUrl({
-          activeFacets: { type: [LearningResourceType.ResourceFile] }
+          activeFacets: {
+            type:          [LearningResourceType.ResourceFile],
+            resource_type: ["Lecture Notes"]
+          }
         })
       )
 
-      expect(query.get("sortby")).toBe("-id")
+      expect(query.get("resource_type")).toBe("course")
+      expect(query.has("content_feature_type")).toBe(false)
     })
   })
 
@@ -220,10 +172,9 @@ describe("Learn search adapter", () => {
                 { key: "18", doc_count: 3 },
                 { key: "21M", doc_count: 1 }
               ],
-              level:                [{ key: "noncredit", doc_count: 2 }],
-              topic:                [{ key: "Engineering", doc_count: 5 }],
-              course_feature:       [{ key: "Exams", doc_count: 4 }],
-              content_feature_type: [{ key: "Readings", doc_count: 1 }]
+              level:          [{ key: "noncredit", doc_count: 2 }],
+              topic:          [{ key: "Engineering", doc_count: 5 }],
+              course_feature: [{ key: "Exams", doc_count: 4 }]
             },
             suggest: ["engineering"]
           }
@@ -283,53 +234,19 @@ describe("Learn search adapter", () => {
       expect(coursenum(["Physics"])).toBe("5.95J")
     })
 
-    it("returns resources in the open.mit.edu shape, skipping untitled files", () => {
-      const results = learnResponseToSearchResults(
-        {
-          count:   3,
-          results: [
-            learnFile(),
-            learnFile({ id: 10, title: null, content_title: null }),
-            learnFile({
-              id:           11,
-              title:        "Syllabus",
-              content_type: "page",
-              url:          "https://live-qa.ocw.mit.edu/courses/res-6-007-spring-2011/pages/syllabus/",
-              image_src:    null
-            })
-          ],
-          metadata: {
-            aggregations: {
-              content_feature_type: [{ key: "Lecture Videos", doc_count: 3 }],
-              topic:                [{ key: "Engineering", doc_count: 3 }]
-            }
-          }
-        },
-        { activeFacets: { type: [LearningResourceType.ResourceFile] } }
-      )
+    it("cuts the requested page from a text search's full list of matches", () => {
+      const courses = [1, 2, 3, 4, 5].map(id => learnCourse({ id }))
+      const ids = (from: number, size: number) =>
+        learnResponseToSearchResults(
+          { count: 5, results: courses },
+          { text: "algebra", from, size }
+        ).hits.hits.map(hit => hit._source.id)
 
-      expect(results.suggest).toEqual([])
-      expect(results.aggregations).toEqual({
-        resource_type: { buckets: [{ key: "Lecture Videos", doc_count: 3 }] },
-        topics:        { buckets: [{ key: "Engineering", doc_count: 3 }] }
-      })
-      const [video, page] = results.hits.hits.map(hit =>
-        toLearningResource(hit._source)
-      )
-      expect(results.hits.hits).toHaveLength(2)
-      expect(video).toMatchObject({
-        object_type:   LearningResourceType.ResourceFile,
-        content_title: "Lecture 8: Fourier Transform",
-        url:           "/courses/res-6-007-spring-2011/resources/lecture-8/",
-        image_src:     "https://i.ytimg.com/vi/abc/hqdefault.jpg",
-        coursenum:     "RES.6-007",
-        run_title:     "Signals and Systems",
-        run_slug:      "courses/res-6-007-spring-2011",
-        content_type:  "video",
-        description:   "Topics covered: transforms",
-        topics:        [{ name: "Engineering" }]
-      })
-      expect(page.url).toBe("/courses/res-6-007-spring-2011/pages/syllabus/")
+      expect(ids(0, 2)).toEqual([1, 2])
+      expect(ids(2, 2)).toEqual([3, 4])
+      expect(ids(4, 2)).toEqual([5])
+      // a page Learn already cut is used as it is
+      expect(ids(0, 10)).toEqual([1, 2, 3, 4, 5])
     })
   })
 })
