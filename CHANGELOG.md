@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026.12.3.1] - 2026-12-03
+
+### Changes
+
+- **fix: load www search images through webpack** (#1931) by 71461724+umar8hassan@users.noreply.github.com
+- **Add Optibot configuration** (#1932) by tmacey@mit.edu
+- **Stop creating PostHog person profiles for anonymous OCW visitors** (#1928) by pdpinch@mit.edu
+- **fix: map v2 course paths in v3 data.json** (#1925) by 87228907+zawan-ila@users.noreply.github.com
+- **Make course and file download buttons consistent in v2 and v3** (#1927) by 1553279+pt2302@users.noreply.github.com
+- **Add Watch on YouTube links to offline course videos** (#1923) by 1553279+pt2302@users.noreply.github.com
+
 ## [2026.11.23.1] - 2026-11-23
 
 ### Changes
