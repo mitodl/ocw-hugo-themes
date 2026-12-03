@@ -6,9 +6,11 @@ import {
   CONTENT_TYPE_PAGE,
   CONTENT_TYPE_PDF,
   CONTENT_TYPE_VIDEO,
-  ContentType,
-  STATIC_THUMBNAIL_PATH_PREFIX
+  ContentType
 } from "./constants"
+import fileThumbnail from "../../../../base-theme/assets/images/file_thumbnail.png"
+import pageThumbnail from "../../../../base-theme/assets/images/page_thumbnail.png"
+import pdfThumbnail from "../../../../base-theme/assets/images/pdf_thumbnail.png"
 import { LearningResourceType } from "@mitodl/course-search-utils"
 import {
   CourseResult,
@@ -136,6 +138,21 @@ export const searchResultToLearningResource = (
 const IMAGE_URL_PREFIX = process.env["RESOURCE_BASE_URL"] || ""
 
 /**
+ * Only resource files come back from search without an `image_src`. Their
+ * content types are pdf, page and file.
+ */
+const genericThumbnailUrl = (contentType: ContentType | null) => {
+  switch (contentType) {
+  case CONTENT_TYPE_PDF:
+    return pdfThumbnail
+  case CONTENT_TYPE_PAGE:
+    return pageThumbnail
+  default:
+    return fileThumbnail
+  }
+}
+
+/**
  * Get a properly formatted cover image URL for a given LearningResource
  *
  * If the resource doesn't have an `.image_src` set on it, get a URL for
@@ -153,7 +170,7 @@ export const getCoverImageUrl = (result: LearningResource) => {
       )}`
     }
   } else {
-    return `${STATIC_THUMBNAIL_PATH_PREFIX}/${result.content_type}_thumbnail.png`
+    return genericThumbnailUrl(result.content_type)
   }
 }
 

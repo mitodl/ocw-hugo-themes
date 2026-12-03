@@ -1,11 +1,9 @@
+import mitOlLogo from "../../../../base-theme/assets/images/mit_ol.svg"
+
 export default function Footer() {
   return (
     <footer className="search-footer">
-      <img
-        src="/static_shared/images/mit_ol.svg"
-        width="140px"
-        alt="MIT Open Learning"
-      />
+      <img src={mitOlLogo} width="140px" alt="MIT Open Learning" />
       <div className="mt-4">
         <a
           className="text-muted"
