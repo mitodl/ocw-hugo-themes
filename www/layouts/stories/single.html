@@ -6,7 +6,7 @@
   {{ end }}
   <div class="testimonial-banner">
     <div class="testimonials w-100 standard-width mx-auto">
-      <a href="/stories" class="view-all-stories-left-btn text-decoration-none d-inline-flex align-items-center">
+      <a href="{{ partial "site_root_url.html" "/stories" }}" class="view-all-stories-left-btn text-decoration-none d-inline-flex align-items-center">
         <img
           class="view-all-stories-left-arrow"
           src="{{ partial "get_asset_webpack_url.html" "images/ocw_story_single_arrow_left.svg" }}"
@@ -72,7 +72,7 @@
             {{ end }}
           </div>
           <div>
-            <a href="/stories" class="btn view-all-stories px-4 py-3 text-decoration-none d-flex justify-content-center align-items-center w-100">
+            <a href="{{ partial "site_root_url.html" "/stories" }}" class="btn view-all-stories px-4 py-3 text-decoration-none d-flex justify-content-center align-items-center w-100">
               View All OCW Stories
             </a>
           </div>

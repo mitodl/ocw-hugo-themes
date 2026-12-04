@@ -29,6 +29,7 @@ const buildUrls = async (baseURL: string, urlPrefix?: string) => {
   "webpack" (partial "webpack_url.html" (dict "url" "/previews/pr-1/static_shared/js/www.js"))
   "resource" (partial "resource_url.html" (dict "url" "https://bucket.example/courses/foo/file.pdf"))
   "download" (partial "get_course_download_url.html" .)
+  "search" (partial "get_search_url.html" (dict "key" "topic" "value" "Computer Science"))
   | jsonify -}}`
     )
     await fs.writeFile(
@@ -43,6 +44,12 @@ const buildUrls = async (baseURL: string, urlPrefix?: string) => {
         module: {
           mounts: [
             { source: "layouts", target: "layouts" },
+            { source: "data", target: "data" },
+            {
+              source:       path.join(repoRoot, "base-theme/data"),
+              target:       "data",
+              includeFiles: "search_query_keys.json"
+            },
             {
               source:       path.join(repoRoot, "course-v3/layouts/partials"),
               target:       "layouts/partials",
@@ -56,7 +63,11 @@ const buildUrls = async (baseURL: string, urlPrefix?: string) => {
             {
               source:       path.join(repoRoot, "base-theme/layouts/partials"),
               target:       "layouts/partials",
-              includeFiles: ["site_root_url.html", "webpack_url.html"]
+              includeFiles: [
+                "site_root_url.html",
+                "webpack_url.html",
+                "get_search_url.html"
+              ]
             }
           ]
         }
@@ -87,7 +98,8 @@ test("root URLs are unchanged without a prefix", async () => {
     relPermalink: "/courses/foo/index.json",
     webpack:      "/previews/pr-1/static_shared/js/www.js",
     resource:     "https://resources.example/courses/foo/file.pdf",
-    download:     "https://static.example/courses/foo/short-id.zip"
+    download:     "https://static.example/courses/foo/short-id.zip",
+    search:       "/search/?t=Computer+Science"
   })
 })
 
@@ -100,7 +112,8 @@ test("root URLs get the prefix, and URLs on other hosts do not", async () => {
     relPermalink: "/previews/pr-1/courses/foo/index.json",
     webpack:      "/previews/pr-1/static_shared/js/www.js",
     resource:     "https://resources.example/courses/foo/file.pdf",
-    download:     "https://static.example/courses/foo/short-id.zip"
+    download:     "https://static.example/courses/foo/short-id.zip",
+    search:       "/previews/pr-1/search/?t=Computer+Science"
   })
 })
 

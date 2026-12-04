@@ -5,7 +5,7 @@
 {{ $getStartedLink := $getStartedZendeskPage }}
 
 {{ with $.Site.GetPage $getStartedLocalPage }}
-  {{ $getStartedLink = $getStartedLocalPage }}
+  {{ $getStartedLink = partial "site_root_url.html" $getStartedLocalPage }}
 {{ end }}
 
 <div id="home-header">
@@ -21,7 +21,7 @@
         Discover courses, materials, &amp; teaching resources
       </div>
       <div class="w-100 d-flex align-items-center search-box-wrapper">
-        <form action="/search/" method="GET" class="home-search-box">
+        <form action="{{ partial "site_root_url.html" "/search/" }}" method="GET" class="home-search-box">
           <div class="d-flex flex-column flex-md-row p-2 p-md-0">
             <input
               class="w-100"
@@ -36,14 +36,14 @@
               <button type="submit" class="submit w-50 mr-2 btn font-weight-bold px-3 btn-primary">
                 Search
               </button>
-              <a class="btn explore font-weight-bold w-50 ml-2 px-3 btn-primary justify-content-center" href="/search/">
+              <a class="btn explore font-weight-bold w-50 ml-2 px-3 btn-primary justify-content-center" href="{{ partial "site_root_url.html" "/search/" }}">
                 Explore
               </a>
             </div>
           </div>
         </form>
         <span class="or font-weight-bold md-and-above-only">OR</span>
-        <a class="btn explore font-weight-bold px-3 btn-primary md-and-above-only" href="/search/">
+        <a class="btn explore font-weight-bold px-3 btn-primary md-and-above-only" href="{{ partial "site_root_url.html" "/search/" }}">
           Explore
         </a>
       </div>
@@ -56,7 +56,7 @@
         </div>
         <div class="option d-flex flex-column pt-3 pt-md-0 pl-md-3">
           <span class="font-weight-bold">Looking for teaching materials?</span>
-          <a href="/educator">
+          <a href="{{ partial "site_root_url.html" "/educator" }}">
             Educators Start Here
           </a>
         </div>
@@ -71,7 +71,7 @@
       <span class="text-white free pt-3">
         Free lecture notes, exams, and videos from MIT.<br>No registration required.
       </span>
-      <a class="learn-more text-white font-weight-bold" href="/about">
+      <a class="learn-more text-white font-weight-bold" href="{{ partial "site_root_url.html" "/about" }}">
         Learn More about the OCW mission
       </a>
     </div>
@@ -98,7 +98,7 @@
       <div class="d-flex flex-column justify-content-center">
         <h2>Your Donation Makes a Difference</h2>
         <div class="font-weight-normal h4">
-          <a href="/pages/why-give">Learn more</a> about how you can help MIT OpenCourseWare share knowledge with the world.
+          <a href="{{ partial "site_root_url.html" "/pages/why-give" }}">Learn more</a> about how you can help MIT OpenCourseWare share knowledge with the world.
         </div>
       </div>
       <div class="give-button-wrapper d-flex align-items-center pl-3-md pl-3-lg">
