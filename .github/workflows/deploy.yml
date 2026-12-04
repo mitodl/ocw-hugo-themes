@@ -122,32 +122,24 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
-    outputs:
-      preview-uploaded: ${{ steps.upload-preview.outcome == 'success' }}
     permissions:
       id-token: write
       pull-requests: write
     env:
       PREVIEW_DIR: ${{ github.workspace }}/preview
     steps:
-      # The preview is best-effort, so an artifact or AWS outage cannot block merging
+      # A failed download or upload fails this job. The comment steps below still run and say so.
       - name: Download preview artifact
-        id: download-preview
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
         timeout-minutes: 5
         with:
           name: preview
 
       - name: Unpack preview
-        if: ${{ steps.download-preview.outcome == 'success' }}
         run: mkdir -p "$PREVIEW_DIR" && tar -C "$PREVIEW_DIR" -xf "$GITHUB_WORKSPACE/preview.tar"
 
       - name: Configure AWS credentials
-        id: aws-credentials
-        if: ${{ steps.download-preview.outcome == 'success' }}
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
-        continue-on-error: true
         timeout-minutes: 5
         with:
           role-to-assume: ${{ vars.OCW_PREVIEWS_AWS_ROLE_ARN }}
@@ -155,14 +147,13 @@ jobs:
 
       - name: Upload preview to the test bucket
         id: upload-preview
-        if: ${{ steps.aws-credentials.outcome == 'success' }}
-        continue-on-error: true
         timeout-minutes: 10
         # Fastly keeps test-qa files that have no Cache-Control for a day. One minute lets a new push show up.
         run: aws s3 sync "$PREVIEW_DIR/" "s3://ocw-content-test-qa$PREVIEW_PATH/" --delete --only-show-errors --cache-control "max-age=60" --no-follow-symlinks
 
       - name: Set comment body
         id: set-comment-body
+        if: ${{ !cancelled() }}
         env:
           UPLOAD_OUTCOME: ${{ steps.upload-preview.outcome }}
         run: |
@@ -175,6 +166,7 @@ jobs:
       - name: Find Comment
         uses: peter-evans/find-comment@b30e6a3c0ed37e7c023ccd3f1db5c6c0b0c23aad # v4.0.0
         id: fc
+        if: ${{ !cancelled() }}
         continue-on-error: true
         with:
           issue-number: ${{ github.event.pull_request.number }}
@@ -182,7 +174,7 @@ jobs:
           body-includes: "PR Preview:"
 
       - name: Create comment
-        if: ${{ steps.fc.outputs.comment-id == 0 }}
+        if: ${{ !cancelled() && steps.fc.outputs.comment-id == 0 }}
         uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5.0.0
         continue-on-error: true
         with:
@@ -190,7 +182,7 @@ jobs:
           body: ${{ steps.set-comment-body.outputs.body }}
 
       - name: Update comment
-        if: ${{ steps.fc.outputs.comment-id != 0 }}
+        if: ${{ !cancelled() && steps.fc.outputs.comment-id != 0 }}
         uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5.0.0
         continue-on-error: true
         with:
@@ -201,7 +193,6 @@ jobs:
   lighthouse:
     needs: publish
     runs-on: ubuntu-latest
-    if: ${{ needs.publish.outputs.preview-uploaded == 'true' }}
     permissions:
       contents: read
       pull-requests: write
