@@ -31,6 +31,9 @@ export function initPostHog(): typeof posthog {
       // an identified event.
       person_profiles:              "identified_only",
       loaded:                       function() {
+        // Browsers that visited while person_profiles was "always" keep a
+        // saved $epp flag, which makes PostHog keep their person profile.
+        posthog.unregister("$epp")
         posthog.reloadFeatureFlags()
         console.log("PostHog loaded successfully")
       }
