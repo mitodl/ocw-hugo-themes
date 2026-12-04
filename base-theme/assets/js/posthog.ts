@@ -33,6 +33,7 @@ export function initPostHog(): typeof posthog {
       loaded:                       function() {
         // Browsers that visited while person_profiles was "always" keep a
         // saved $epp flag, which makes PostHog keep their person profile.
+        // Clear it here, before the first pageview.
         posthog.unregister("$epp")
         posthog.reloadFeatureFlags()
         console.log("PostHog loaded successfully")
