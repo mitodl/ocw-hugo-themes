@@ -144,9 +144,6 @@ test.describe("Course v3 YouTube caption overlay", () => {
     page,
     siteAlias
   }) => {
-    // Online-only: this fixture has no local MP4, so offline shows
-    // .show-offline instead of attaching a .vjs-youtube player at all -
-    // there is no YouTube-tech cascade to inspect there.
     test.skip(
       siteAlias === "course-v3-offline",
       "No .vjs-youtube player renders offline for a video with no local MP4"

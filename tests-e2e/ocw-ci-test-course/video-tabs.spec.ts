@@ -131,6 +131,10 @@ test("Watch on YouTube follows the resource video tabs only in offline builds", 
 
   const panels = video.tabPanel({ includeHidden: true })
   await expect(panels).toHaveCount(3)
+  await expect(watchLink).toHaveAccessibleName(
+    "Watch on YouTube (opens in a new tab)"
+  )
+  await expect(video.container.locator("video:visible, iframe")).toHaveCount(0)
   await expect(watchLink).toHaveAttribute("href", YOUTUBE_CLIP_URL)
   await expect(watchLink).toHaveAttribute("target", "_blank")
   await expect(await getFirstAfter(watchLink, panels.last())).toBeVisible()

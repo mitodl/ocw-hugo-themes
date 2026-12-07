@@ -242,6 +242,10 @@ test("Watch on YouTube follows the resource video tabs only in offline builds", 
 
   const panels = video.tabPanel({ includeHidden: true })
   await expect(panels).toHaveCount(3)
+  await expect(watchLink).toHaveAccessibleName(
+    "Watch on YouTube (opens in a new tab)"
+  )
+  await expect(video.container.locator("video:visible, iframe")).toHaveCount(0)
   await expect(watchLink).toHaveAttribute("href", YOUTUBE_CLIP_URL)
   await expect(watchLink).toHaveAttribute("target", "_blank")
   await expect(await getFirstAfter(watchLink, panels.last())).toBeVisible()
@@ -311,7 +315,7 @@ test.describe("Course v3 video download button visibility", () => {
     await expect(page.locator(".video-tab-download-popup")).toHaveCount(1)
   })
 
-  test("an embedded video with only an archive_url still offers a download", async ({
+  test("an embedded archive-only video offers its download", async ({
     page,
     siteAlias
   }) => {
@@ -319,9 +323,8 @@ test.describe("Course v3 video download button visibility", () => {
     await course.goto(NO_DOWNLOADS_PAGE, { waitUntil: "domcontentloaded" })
     const video = new VideoElement(page, 2)
 
-    // Empty `file`, valid archive_url.
-    await expect(video.downloadButton()).toHaveCount(1)
-    await expect(video.downloadVideoLink()).toHaveAttribute("href", ARCHIVE_URL)
+    await video.openDownloads()
+    await expect(video.downloadVideo()).toHaveAttribute("href", ARCHIVE_URL)
   })
 
   for (const fixture of [
@@ -396,7 +399,7 @@ test.describe("Course v3 video download button visibility", () => {
     })
 
     const course = new CoursePage(page, siteAlias)
-    await course.goto(CAPTIONS_ONLY_RESOURCE, { waitUntil: "domcontentloaded" })
+    await course.goto(CAPTIONS_ONLY_RESOURCE)
     const video = new VideoElement(page)
 
     // Captions drive the in-page transcript panel, so the tab must still render.
@@ -411,16 +414,12 @@ test.describe("Course v3 video download button visibility", () => {
 
     const transcriptBody = page.locator(".transcript-body")
     await expect(transcriptBody).toHaveAttribute("lang", "en")
-    const firstTranscript = await transcriptBody.textContent()
-    expect(firstTranscript).toBeTruthy()
+    await expect(transcriptBody).toContainText("erlp_sbca1s.vtt")
 
-    const secondOption = langOptions.nth(1)
-    const secondLanguage = await secondOption.getAttribute("data-lang")
-    expect(secondLanguage).toBeTruthy()
     await page.locator(".transcript-lang-dropdown-btn").click()
-    await secondOption.click()
-    await expect(transcriptBody).toHaveAttribute("lang", secondLanguage!)
-    expect(await transcriptBody.textContent()).not.toBe(firstTranscript)
+    await langOptions.filter({ hasText: "French" }).click()
+    await expect(transcriptBody).toHaveAttribute("lang", "fr")
+    await expect(transcriptBody).toContainText("transcript_fr.webvtt")
   })
 
   test("video with transcripts retains its available download options", async ({
@@ -443,23 +442,6 @@ test.describe("Course v3 video download button visibility", () => {
     )
   })
 
-  test("embedded video on a content page shows the offline warning, not a YouTube iframe", async ({
-    page,
-    siteAlias
-  }) => {
-    test.skip(
-      siteAlias !== "course-v3-offline",
-      "The offline warning only ever renders in the offline build"
-    )
-    const course = new CoursePage(page, siteAlias)
-    await course.goto("/pages/video-series-overview", {
-      waitUntil: "domcontentloaded"
-    })
-
-    await expect(page.locator(".show-offline")).toBeVisible()
-    await expect(page.locator('iframe[src*="youtube.com"]')).toHaveCount(0)
-  })
-
   test("embedded video's View video page link navigates to a real resource page", async ({
     page,
     siteAlias
@@ -476,22 +458,30 @@ test.describe("Course v3 video download button visibility", () => {
     )
   })
 
-  test("multiple embedded videos on a page each render their own offline warning", async ({
+  test("each unbundled embedded video offers its own YouTube link", async ({
     page,
     siteAlias
   }) => {
     test.skip(
       siteAlias !== "course-v3-offline",
-      "The offline warning only ever renders in the offline build"
+      "The fallback links are part of the offline themes"
     )
     const course = new CoursePage(page, siteAlias)
     await course.goto("/pages/multiple-videos-series-overview", {
       waitUntil: "domcontentloaded"
     })
 
-    await expect(page.locator(".show-offline")).toHaveCount(3)
-    const links = page.getByRole("link", { name: "View video page" })
-    await expect(links).toHaveCount(3)
+    const embeds = page.locator(".video-embed")
+    await expect(embeds).toHaveCount(3)
+    for (const embed of await embeds.all()) {
+      await expect(
+        embed.getByRole("link", { name: "Watch on YouTube" })
+      ).toHaveAttribute("href", YOUTUBE_CLIP_URL)
+      await expect(
+        embed.getByRole("link", { name: "View video page" })
+      ).toBeVisible()
+      await expect(embed.locator("video, iframe")).toHaveCount(0)
+    }
   })
 
   test("embedded video omits its unbundled MP4 download when offline", async ({
