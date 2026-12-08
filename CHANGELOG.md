@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026.12.8.1] - 2026-12-08
+
+### Changes
+
+- **fix: clear the saved PostHog profile flag for returning OCW visitors** (#1933) by 71461724+umar8hassan@users.noreply.github.com
+- **chore: upload ocw-hugo-themes PR previews to the test bucket instead of Netlify** (#1930) by 71461724+umar8hassan@users.noreply.github.com
+- **feat: let theme assets load from a URL prefix** (#1929) by 71461724+umar8hassan@users.noreply.github.com
+
 ## [2026.12.3.1] - 2026-12-03
 
 ### Changes
