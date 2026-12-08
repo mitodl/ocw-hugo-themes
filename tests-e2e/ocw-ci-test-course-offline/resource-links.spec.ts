@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { test, expect } from "@playwright/test"
 import { offlineV2FileUrl, expectLocalPackageHref } from "../util/offline-build"
 
@@ -35,4 +36,25 @@ test("Image resource card link is present and local", async ({ page }) => {
   )
   expect(await pngCard.count()).toBeGreaterThan(0)
   await expectLocalPackageHref(pngCard.first())
+})
+
+test("Browse Resources downloads the packaged PDF from its thumbnail", async ({
+  page,
+  browserName
+}) => {
+  await page.context().setOffline(true)
+  await page.goto(offlineV2FileUrl("/download"))
+  await page.getByRole("link", { name: "Lecture Notes", exact: true }).click()
+  const row = page.locator(".resource-item", {
+    has: page.getByRole("link", { name: "file.pdf", exact: true })
+  })
+  const thumbnail = row.locator("a.resource-thumbnail[download]")
+
+  // Alt-click saves a local PDF in Chrome, which otherwise opens its viewer.
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    thumbnail.click({ modifiers: browserName === "chromium" ? ["Alt"] : [] })
+  ])
+  const bytes = await readFile(await download.path())
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-")
 })

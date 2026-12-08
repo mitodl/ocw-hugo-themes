@@ -1,4 +1,4 @@
-{{ $downloadableLink := partial "get_resource_download_link.html" . }}
+{{ $downloadableLink := partial "get_resource_download_link.html" (dict "context" page "Params" .Params) }}
 <div class="resource-item resource-list-page">
   <div class="row">
     <div class="d-inline-flex">
