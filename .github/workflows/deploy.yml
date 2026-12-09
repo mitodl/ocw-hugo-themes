@@ -71,13 +71,13 @@ jobs:
           LEARN_AI_SYLLABUS_ENDPOINT: ${{ secrets.LEARN_AI_SYLLABUS_ENDPOINT }}
           MIT_LEARN_BASE_URL: ${{ secrets.MIT_LEARN_BASE_URL }}
           MIT_LEARN_API_BASE_URL: ${{ secrets.MIT_LEARN_API_BASE_URL }}
+          SEARCH_API_URL: ${{ secrets.SEARCH_API_URL }}
 
       - name: Run the www hugo build
         run: (cd ../ocw-www; hugo --config "$GITHUB_WORKSPACE/ocw-hugo-projects/ocw-www/config.yaml" --destination "$PREVIEW_DIR" --baseURL "$PREVIEW_PATH/" --themesDir ../ocw-hugo-themes)
         env:
           HUGO_PARAMS_URLPREFIX: ${{ env.PREVIEW_PATH }}
           OCW_STUDIO_BASE_URL: ${{ secrets.OCW_STUDIO_BASE_URL }}
-          SEARCH_API_URL: ${{ secrets.SEARCH_API_URL }}
           OCW_COURSE_STARTER_SLUG: ${{ secrets.OCW_COURSE_STARTER_SLUG }}
           STATIC_API_BASE_URL: ${{ secrets.STATIC_API_BASE_URL }}
           RESOURCE_BASE_URL: ${{ secrets.RESOURCE_BASE_URL }}
@@ -87,7 +87,6 @@ jobs:
         env:
           HUGO_PARAMS_URLPREFIX: ${{ env.PREVIEW_PATH }}
           OCW_STUDIO_BASE_URL: ${{ secrets.OCW_STUDIO_BASE_URL }}
-          SEARCH_API_URL: ${{ secrets.SEARCH_API_URL }}
           OCW_COURSE_STARTER_SLUG: ${{ secrets.OCW_COURSE_STARTER_SLUG }}
           STATIC_API_BASE_URL: ${{ secrets.STATIC_API_BASE_URL }}
           RESOURCE_BASE_URL: ${{ secrets.RESOURCE_BASE_URL }}
@@ -97,7 +96,6 @@ jobs:
         env:
           HUGO_PARAMS_URLPREFIX: ${{ env.PREVIEW_PATH }}
           OCW_STUDIO_BASE_URL: ${{ secrets.OCW_STUDIO_BASE_URL }}
-          SEARCH_API_URL: ${{ secrets.SEARCH_API_URL }}
           OCW_COURSE_STARTER_SLUG: ${{ secrets.OCW_COURSE_STARTER_SLUG }}
           STATIC_API_BASE_URL: ${{ secrets.STATIC_API_BASE_URL }}
           RESOURCE_BASE_URL: ${{ secrets.RESOURCE_BASE_URL_V3 }}
