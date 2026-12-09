@@ -1,5 +1,9 @@
-{{ with partial "local_video_file.html" (or .downloadLink .archiveUrl) }}
-  {{ partial "local_video_player.html" (merge $ (dict "archiveUrl" .RelPermalink)) }}
-{{ else }}
-  {{ partial "youtube_player.html" (merge $ (dict "isOffline" true)) }}
+{{ $localVideo := partial "local_video_file.html" (or .downloadLink .archiveUrl) }}
+{{ if $localVideo }}
+  {{ partial "local_video_player.html" (merge . (dict "archiveUrl" $localVideo.RelPermalink)) }}
+{{ else if and (not .isEmbed) (or .captionTracks .captionsLocation) }}
+  {{/* The transcript tab uses Video.js text tracks even when the MP4 is missing. */}}
+  <div hidden>
+    {{ partial "local_video_player.html" (dict "youtubeKey" .youtubeKey "captionTracks" .captionTracks "captionsLocation" .captionsLocation) }}
+  </div>
 {{ end }}
