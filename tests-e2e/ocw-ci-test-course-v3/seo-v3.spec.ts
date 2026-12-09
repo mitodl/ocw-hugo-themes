@@ -4,6 +4,9 @@ import { test, expect } from "../util/fixtures"
 import { CoursePage, COURSE_V3_CANONICAL_DOMAIN, siteUrl } from "../util"
 
 const CANONICAL_COURSE_URL = `https://${COURSE_V3_CANONICAL_DOMAIN}/courses/o/ocw-ci-test-course/`
+const SITE_NAME = "MIT Learn"
+const FALLBACK_DESCRIPTION =
+  "Free course materials from MIT OpenCourseWare, published on MIT Learn. OCW is open and available to the world and is a permanent MIT activity."
 
 const readJsonLd = async (page: Page) =>
   JSON.parse(
@@ -32,12 +35,17 @@ test.describe("Course v3 SEO", () => {
       "content",
       "OCW CI Test Course"
     )
-    await expect(metaTwitterSite).toHaveAttribute("content", "@mitocw")
+    await expect(metaTwitterSite).toHaveCount(0)
     await expect(metaTwitterImage).toHaveAttribute("content", courseImageUrl)
     await expect(metaTwitterCard).toHaveAttribute(
       "content",
       "summary_large_image"
     )
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute(
+      "content",
+      SITE_NAME
+    )
+    await expect(page).toHaveTitle(/ \| MIT Learn$/)
   })
 
   test("Course v3 pages name the canonical domain as their own URL", async ({
@@ -46,9 +54,6 @@ test.describe("Course v3 SEO", () => {
   }) => {
     test.skip(siteAlias !== "course-v3", "Online only")
 
-    const sitemapDomain = env.SITEMAP_DOMAIN ?
-      env.SITEMAP_DOMAIN :
-      "live-qa.ocw.mit.edu"
     const course = new CoursePage(page, siteAlias)
 
     for (const route of ["/", "pages/syllabus/"]) {
@@ -63,14 +68,41 @@ test.describe("Course v3 SEO", () => {
         "content",
         expectedUrl
       )
-      const jsonLd = await readJsonLd(page)
-      expect(jsonLd.url).toBe(expectedUrl)
-      expect(jsonLd.publisher).toEqual({
-        "@type": "CollegeOrUniversity",
-        name:    "MIT OpenCourseWare",
-        url:     `https://${sitemapDomain}`
+      expect((await readJsonLd(page)).url).toBe(expectedUrl)
+    }
+  })
+
+  test("Course v3 JSON-LD names MIT Learn as publisher", async ({
+    page,
+    siteAlias
+  }) => {
+    const course = new CoursePage(page, siteAlias)
+
+    for (const route of ["/", "pages/syllabus/"]) {
+      await course.goto(route, { waitUntil: "domcontentloaded" })
+      expect((await readJsonLd(page)).publisher).toEqual({
+        "@type": "Organization",
+        name:    SITE_NAME,
+        url:     `https://${COURSE_V3_CANONICAL_DOMAIN}`
       })
     }
+  })
+
+  test("Course v3 pages without a description fall back to MIT Learn copy", async ({
+    page,
+    siteAlias
+  }) => {
+    const course = new CoursePage(page, siteAlias)
+
+    // example_pdf has no description in its front matter.
+    await course.goto("/resources/example_pdf", {
+      waitUntil: "domcontentloaded"
+    })
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      FALLBACK_DESCRIPTION
+    )
+    expect((await readJsonLd(page)).description).toBe(FALLBACK_DESCRIPTION)
   })
 
   test("Course v3 JSON-LD states each page's own license", async ({
