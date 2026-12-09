@@ -88,6 +88,18 @@ test.describe("Course v3 SEO", () => {
     }
   })
 
+  test("Course v3 JSON-LD name is plain text", async ({ page, siteAlias }) => {
+    const course = new CoursePage(page, siteAlias)
+
+    // The fixture title has an apostrophe, an ampersand and double quotes.
+    await course.goto("/resources/quoted_title_pdf", {
+      waitUntil: "domcontentloaded"
+    })
+    expect((await readJsonLd(page)).name).toBe(
+      `Cramer's Rule & "Inverse" Matrix Notes | OCW CI Test Course | Physics | ${SITE_NAME}`
+    )
+  })
+
   test("Course v3 pages without a description fall back to MIT Learn copy", async ({
     page,
     siteAlias

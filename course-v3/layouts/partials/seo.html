@@ -32,7 +32,7 @@
   {{- $jsonLd := dict
     "@context" "https://schema.org"
     "@type" "WebPage"
-    "name" $title
+    "name" ($title | htmlUnescape)
     "url" $canonicalURL
     "description" $metaDataDescription
     "inLanguage" "en"
