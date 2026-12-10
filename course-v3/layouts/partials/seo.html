@@ -1,7 +1,7 @@
 {{ define "seo" }}
 
   <!-- default value for the meta description -->
-  {{- $defaultMetadataDescription := "Free course materials from MIT OpenCourseWare, published on MIT Learn. OCW is open and available to the world and is a permanent MIT activity." -}}
+  {{- $defaultMetadataDescription := printf "%s is a web based publication of virtually all MIT course content. OCW is open and available to the world and is a permanent MIT activity" .Site.Title -}}
   {{- $metaDataDescription := $defaultMetadataDescription -}}
   {{- if .IsHome -}}
   {{- $metaDataDescription = (.Site.Data.course.course_description | plainify) | default $defaultMetadataDescription -}}

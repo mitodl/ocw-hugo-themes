@@ -5,8 +5,7 @@ import { CoursePage, COURSE_V3_CANONICAL_DOMAIN, siteUrl } from "../util"
 
 const CANONICAL_COURSE_URL = `https://${COURSE_V3_CANONICAL_DOMAIN}/courses/o/ocw-ci-test-course/`
 const SITE_NAME = "MIT Learn"
-const FALLBACK_DESCRIPTION =
-  "Free course materials from MIT OpenCourseWare, published on MIT Learn. OCW is open and available to the world and is a permanent MIT activity."
+const FALLBACK_DESCRIPTION = `${SITE_NAME} is a web based publication of virtually all MIT course content. OCW is open and available to the world and is a permanent MIT activity`
 
 const readJsonLd = async (page: Page) =>
   JSON.parse(
