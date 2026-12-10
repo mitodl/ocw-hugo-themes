@@ -46,6 +46,10 @@ test.describe("Course v3 SEO", () => {
       SITE_NAME
     )
     await expect(page).toHaveTitle(/ \| MIT Learn$/)
+    await expect(page.locator('meta[name="keywords"]')).not.toHaveAttribute(
+      "content",
+      /OCW|opencourseware/i
+    )
   })
 
   test("Course v3 pages name the canonical domain as their own URL", async ({
@@ -81,7 +85,7 @@ test.describe("Course v3 SEO", () => {
     for (const route of ["/", "pages/syllabus/"]) {
       await course.goto(route, { waitUntil: "domcontentloaded" })
       expect((await readJsonLd(page)).publisher).toEqual({
-        "@type": "Organization",
+        "@type": "CollegeOrUniversity",
         name:    SITE_NAME,
         url:     `https://${COURSE_V3_CANONICAL_DOMAIN}`
       })
