@@ -15,6 +15,7 @@ test("Course homepage description renders shortcodes as text", async ({
     /On Github at\s+https:\/\/github\.mit\.edu\/ocw-content-rc\/ocw-ci-test-course\s/
   )
   expect(description).not.toMatch(/\{\{[%<]|resource_link/)
+  expect(description).not.toMatch(/\s$/)
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
     "content",
     description ?? ""
@@ -30,7 +31,7 @@ test("Course resource list description renders shortcodes as text", async ({
   await course.goto("/lists/a-resource-list")
 
   const description =
-    /^Please refer to the syllabus to see where the “problem sets" fall in the class schedule\.\s*$/
+    /^Please refer to the syllabus to see where the “problem sets" fall in the class schedule\.$/
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     "content",
     description
