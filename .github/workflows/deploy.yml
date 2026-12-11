@@ -72,6 +72,8 @@ jobs:
           MIT_LEARN_BASE_URL: ${{ secrets.MIT_LEARN_BASE_URL }}
           MIT_LEARN_API_BASE_URL: ${{ secrets.MIT_LEARN_API_BASE_URL }}
           SEARCH_API_URL: ${{ secrets.SEARCH_API_URL }}
+          # The www search page prefixes course image paths with it
+          RESOURCE_BASE_URL: ${{ secrets.RESOURCE_BASE_URL }}
 
       - name: Run the www hugo build
         run: (cd ../ocw-www; hugo --config "$GITHUB_WORKSPACE/ocw-hugo-projects/ocw-www/config.yaml" --destination "$PREVIEW_DIR" --baseURL "$PREVIEW_PATH/" --themesDir ../ocw-hugo-themes)
