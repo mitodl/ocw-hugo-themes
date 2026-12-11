@@ -1,6 +1,6 @@
 ---
 content_type: resource-list
-description: 'Please refer to the {{% resource_link "24f3f26a-303f-4f90-b39f-672f367f0f57" "syllabus" %}} to see where the problem sets fall in the class schedule.'
+description: 'Please refer to the {{% resource_link "24f3f26a-303f-4f90-b39f-672f367f0f57" "syllabus" %}} to see where the “problem sets" fall in the class schedule.'
 draft: false
 resources:
   content:
