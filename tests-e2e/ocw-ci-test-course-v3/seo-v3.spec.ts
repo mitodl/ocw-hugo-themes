@@ -1,15 +1,13 @@
-import { Page } from "@playwright/test"
 import { env } from "../../env"
 import { test, expect } from "../util/fixtures"
-import { CoursePage, COURSE_V3_CANONICAL_DOMAIN, siteUrl } from "../util"
+import {
+  CoursePage,
+  COURSE_V3_CANONICAL_DOMAIN,
+  readJsonLd,
+  siteUrl
+} from "../util"
 
 const CANONICAL_COURSE_URL = `https://${COURSE_V3_CANONICAL_DOMAIN}/courses/o/ocw-ci-test-course/`
-
-const readJsonLd = async (page: Page) =>
-  JSON.parse(
-    (await page.locator('script[type="application/ld+json"]').textContent()) ??
-      ""
-  )
 
 test.describe("Course v3 SEO", () => {
   test("Course v3 homepage emits expected social metadata", async ({
@@ -38,6 +36,46 @@ test.describe("Course v3 SEO", () => {
       "content",
       "summary_large_image"
     )
+  })
+
+  test("Course v3 homepage description renders shortcodes as text", async ({
+    page,
+    siteAlias
+  }) => {
+    const course = new CoursePage(page, siteAlias)
+    await course.goto("/")
+
+    const description = await page
+      .locator('meta[name="description"]')
+      .getAttribute("content")
+    expect(description).toMatch(
+      /On Github at\s+https:\/\/github\.mit\.edu\/ocw-content-rc\/ocw-ci-test-course\s/
+    )
+    expect(description).not.toMatch(/\{\{[%<]|resource_link/)
+    expect(description).not.toMatch(/\s$/)
+    await expect(
+      page.locator('meta[property="og:description"]')
+    ).toHaveAttribute("content", description ?? "")
+    expect((await readJsonLd(page)).description).toBe(description)
+  })
+
+  test("Course v3 resource list description renders shortcodes as text", async ({
+    page,
+    siteAlias
+  }) => {
+    const course = new CoursePage(page, siteAlias)
+    await course.goto("/lists/a-resource-list")
+
+    const description =
+      /^Please refer to the syllabus to see where the “problem sets" fall in the class schedule\.$/
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      description
+    )
+    await expect(
+      page.locator('meta[property="og:description"]')
+    ).toHaveAttribute("content", description)
+    expect((await readJsonLd(page)).description).toMatch(description)
   })
 
   test("Course v3 pages name the canonical domain as their own URL", async ({

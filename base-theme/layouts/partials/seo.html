@@ -5,8 +5,14 @@
   <!-- default value for the meta description -->
   {{- $defaultMetadataDescription := "MIT OpenCourseWare is a web based publication of virtually all MIT course content. OCW is open and available to the world and is a permanent MIT activity" -}}
   {{- $metaDataDescription := $defaultMetadataDescription -}}
+  {{- /* Course and resource list descriptions are markdown in Studio. Page descriptions are plain text, so they keep plainify. */ -}}
   {{- if .IsHome -}}
-  {{- $metaDataDescription = (.Site.Data.course.course_description | plainify) | default $defaultMetadataDescription -}}
+  {{- $metaDataDescription = (.Site.Data.course.course_description | default "" | .RenderString | plainify | htmlUnescape | strings.TrimSpace) | default $defaultMetadataDescription -}}
+  {{- else if eq .Params.content_type "resource-list" -}}
+  {{- $metaDataDescription = (.Params.description | default "" | .RenderString | plainify | htmlUnescape | strings.TrimSpace) | default $defaultMetadataDescription -}}
+  {{- else if in (slice "course-collection" "course-lists") .Params.content_type -}}
+  {{- /* www collection and course list descriptions hold markdown too. Their video embeds only add player text, so they are dropped first. */ -}}
+  {{- $metaDataDescription = (.Params.description | default "" | replaceRE `{{<\s*resource\s[^>]*>}}` "" | .RenderString | plainify | htmlUnescape | strings.TrimSpace) | default $defaultMetadataDescription -}}
   {{- else -}}
   {{- $metaDataDescription = (.Params.description | plainify) | default $defaultMetadataDescription -}}
   {{- end -}}

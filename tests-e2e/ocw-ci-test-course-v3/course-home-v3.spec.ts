@@ -42,6 +42,20 @@ test.describe("Course description", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "false")
   })
 
+  test("keeps its resource links", async ({ page, siteAlias }) => {
+    const course = new CoursePage(page, siteAlias)
+    await course.goto("/")
+
+    for (const url of [
+      "https://github.mit.edu/ocw-content-rc/ocw-ci-test-course",
+      "https://ocw-studio-rc.odl.mit.edu/sites/ocw-ci-test-course"
+    ]) {
+      await expect(
+        page.locator("#course-description-text a", { hasText: url })
+      ).toHaveAttribute("href", url)
+    }
+  })
+
   test("hides the toggle when the description does not overflow", async ({
     page,
     siteAlias
