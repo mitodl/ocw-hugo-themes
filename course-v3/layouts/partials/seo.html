@@ -1,9 +1,7 @@
 {{ define "seo" }}
 
-  {{- $sitemapDomain := partial "sitemap_domain.html" -}}
-
   <!-- default value for the meta description -->
-  {{- $defaultMetadataDescription := "MIT OpenCourseWare is a web based publication of virtually all MIT course content. OCW is open and available to the world and is a permanent MIT activity" -}}
+  {{- $defaultMetadataDescription := printf "%s is a web based publication of virtually all MIT course content. %s is open and available to the world and is a permanent MIT activity" .Site.Title .Site.Title -}}
   {{- $metaDataDescription := $defaultMetadataDescription -}}
   {{- if .IsHome -}}
   {{- $metaDataDescription = (.Site.Data.course.course_description | plainify) | default $defaultMetadataDescription -}}
@@ -15,9 +13,9 @@
   {{- $canonicalURL := partial "get_canonical_url.html" . -}}
 
   <meta name="description" content="{{- $metaDataDescription -}}">
-  <meta name="keywords" content="opencourseware,MIT OCW,courseware,MIT opencourseware,Free Courses,class notes,class syllabus,class materials,tutorials,online courses,MIT courses">
+  <meta name="keywords" content="courseware,Free Courses,class notes,class syllabus,class materials,tutorials,online courses,MIT courses">
   {{/*  Facebook Open Graph  */}}
-  <meta property="og:site_name" content="MIT OpenCourseWare">
+  <meta property="og:site_name" content="{{- .Site.Title -}}">
   <meta property="og:type" content="website" />
   <meta property="og:url" content="{{- $canonicalURL -}}" />
   <meta property="og:title" content="{{- $title -}}" />
@@ -34,14 +32,14 @@
   {{- $jsonLd := dict
     "@context" "https://schema.org"
     "@type" "WebPage"
-    "name" $title
+    "name" ($title | htmlUnescape)
     "url" $canonicalURL
     "description" $metaDataDescription
     "inLanguage" "en"
     "publisher" (dict
       "@type" "CollegeOrUniversity"
-      "name" "MIT OpenCourseWare"
-      "url" (printf "https://%s" (strings.TrimSuffix "/" $sitemapDomain))
+      "name" .Site.Title
+      "url" (printf "https://%s" (strings.TrimSuffix "/" (partial "site_domain.html")))
     )
   -}}
   {{/* Only CC licenses have a license page to link to */}}
