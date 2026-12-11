@@ -1,12 +1,5 @@
-import { Page } from "@playwright/test"
 import { test, expect } from "../util/fixtures"
-import { CoursePage } from "../util"
-
-const readJsonLd = async (page: Page) =>
-  JSON.parse(
-    (await page.locator('script[type="application/ld+json"]').textContent()) ??
-      ""
-  )
+import { CoursePage, readJsonLd } from "../util"
 
 test("Course homepage description renders shortcodes as text", async ({
   page,
