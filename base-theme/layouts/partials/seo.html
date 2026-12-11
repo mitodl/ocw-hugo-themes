@@ -10,6 +10,9 @@
   {{- $metaDataDescription = (.Site.Data.course.course_description | default "" | .RenderString | plainify | htmlUnescape | strings.TrimSpace) | default $defaultMetadataDescription -}}
   {{- else if eq .Params.content_type "resource-list" -}}
   {{- $metaDataDescription = (.Params.description | default "" | .RenderString | plainify | htmlUnescape | strings.TrimSpace) | default $defaultMetadataDescription -}}
+  {{- else if in (slice "course-collection" "course-lists") .Params.content_type -}}
+  {{- /* www collection and course list descriptions hold markdown too. Their video embeds only add player text, so they are dropped first. */ -}}
+  {{- $metaDataDescription = (.Params.description | default "" | replaceRE `{{<\s*resource\s[^>]*>}}` "" | .RenderString | plainify | htmlUnescape | strings.TrimSpace) | default $defaultMetadataDescription -}}
   {{- else -}}
   {{- $metaDataDescription = (.Params.description | plainify) | default $defaultMetadataDescription -}}
   {{- end -}}
