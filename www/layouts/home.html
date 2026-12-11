@@ -5,7 +5,7 @@
 {{ $getStartedLink := $getStartedZendeskPage }}
 
 {{ with $.Site.GetPage $getStartedLocalPage }}
-  {{ $getStartedLink = $getStartedLocalPage }}
+  {{ $getStartedLink = partial "site_root_url.html" $getStartedLocalPage }}
 {{ end }}
 
 <div id="home-header">
@@ -14,14 +14,14 @@
   {{ partialCached "header" . $renderSearchIcon }}
   {{ end }}
 </div>
-<div class="d-flex flex-column align-items-center home-banner" style="background-image: url(/images/homepage_hero.jpg);">
+<div class="d-flex flex-column align-items-center home-banner" style="background-image: url({{ partial "site_root_url.html" "/images/homepage_hero.jpg" }});">
   <div class="banner-contents-container d-flex justify-content-between w-100 align-items-center h-100">
     <div class="first-column d-flex flex-column">
       <div class="discover font-weight-bold pb-2 md-and-above-only">
         Discover courses, materials, &amp; teaching resources
       </div>
       <div class="w-100 d-flex align-items-center search-box-wrapper">
-        <form action="/search/" method="GET" class="home-search-box">
+        <form action="{{ partial "site_root_url.html" "/search/" }}" method="GET" class="home-search-box">
           <div class="d-flex flex-column flex-md-row p-2 p-md-0">
             <input
               class="w-100"
@@ -36,14 +36,14 @@
               <button type="submit" class="submit w-50 mr-2 btn font-weight-bold px-3 btn-primary">
                 Search
               </button>
-              <a class="btn explore font-weight-bold w-50 ml-2 px-3 btn-primary justify-content-center" href="/search/">
+              <a class="btn explore font-weight-bold w-50 ml-2 px-3 btn-primary justify-content-center" href="{{ partial "site_root_url.html" "/search/" }}">
                 Explore
               </a>
             </div>
           </div>
         </form>
         <span class="or font-weight-bold md-and-above-only">OR</span>
-        <a class="btn explore font-weight-bold px-3 btn-primary md-and-above-only" href="/search/">
+        <a class="btn explore font-weight-bold px-3 btn-primary md-and-above-only" href="{{ partial "site_root_url.html" "/search/" }}">
           Explore
         </a>
       </div>
@@ -56,7 +56,7 @@
         </div>
         <div class="option d-flex flex-column pt-3 pt-md-0 pl-md-3">
           <span class="font-weight-bold">Looking for teaching materials?</span>
-          <a href="/educator">
+          <a href="{{ partial "site_root_url.html" "/educator" }}">
             Educators Start Here
           </a>
         </div>
@@ -71,7 +71,7 @@
       <span class="text-white free pt-3">
         Free lecture notes, exams, and videos from MIT.<br>No registration required.
       </span>
-      <a class="learn-more text-white font-weight-bold" href="/about">
+      <a class="learn-more text-white font-weight-bold" href="{{ partial "site_root_url.html" "/about" }}">
         Learn More about the OCW mission
       </a>
     </div>
@@ -79,7 +79,7 @@
   </div>
 </div>
 {{ partial "promo-carousel.html" . }}
-<div class="home-page-content" style="background-image: url(/images/homepage_bg.png);">
+<div class="home-page-content" style="background-image: url({{ partial "site_root_url.html" "/images/homepage_bg.png" }});">
 
   {{ with partial "get_featured_courses.html" . }}
     {{- $featuredCourses := . -}}
@@ -98,7 +98,7 @@
       <div class="d-flex flex-column justify-content-center">
         <h2>Your Donation Makes a Difference</h2>
         <div class="font-weight-normal h4">
-          <a href="/pages/why-give">Learn more</a> about how you can help MIT OpenCourseWare share knowledge with the world.
+          <a href="{{ partial "site_root_url.html" "/pages/why-give" }}">Learn more</a> about how you can help MIT OpenCourseWare share knowledge with the world.
         </div>
       </div>
       <div class="give-button-wrapper d-flex align-items-center pl-3-md pl-3-lg">
@@ -125,37 +125,37 @@
             <div class="d-flex flex-wrap social-icon-row justify-content-start">
               <div class="stay-connected-icon">
                 <a class="img-link" href="https://www.facebook.com/MITOCW" target="_blank">
-                  <img class="social-icon" src="/images/social-facebook-white.svg" alt="facebook" title="facebook" />
+                  <img class="social-icon" src="{{ partial "site_root_url.html" "/images/social-facebook-white.svg" }}" alt="facebook" title="facebook" />
                 </a>
               </div>
               <div class="stay-connected-icon">
                 <a class="img-link" href="https://www.instagram.com/mitocw" target="_blank">
-                  <img class="social-icon" src="/images/social-instagram-white.svg" alt="instagram" title="instagram" />
+                  <img class="social-icon" src="{{ partial "site_root_url.html" "/images/social-instagram-white.svg" }}" alt="instagram" title="instagram" />
                 </a>
               </div>
               <div class="stay-connected-icon">
                 <a class="img-link" href="https://twitter.com/MITOCW" target="_blank">
-                  <img class="social-icon" src="/images/social-x-formerly-twitter-white.svg" alt="x (formerly twitter)" title="X" />
+                  <img class="social-icon" src="{{ partial "site_root_url.html" "/images/social-x-formerly-twitter-white.svg" }}" alt="x (formerly twitter)" title="X" />
                 </a>
               </div>
               <div class="stay-connected-icon">
                 <a class="img-link" href="https://www.youtube.com/mitocw" target="_blank">
-                  <img class="social-icon" src="/images/social-youtube-white.svg" alt="youtube" title="youtube" />
+                  <img class="social-icon" src="{{ partial "site_root_url.html" "/images/social-youtube-white.svg" }}" alt="youtube" title="youtube" />
                 </a>
               </div>
               <div class="stay-connected-icon">
                 <a class="img-link" href="https://www.linkedin.com/company/mit-opencourseware" target="_blank">
-                  <img class="social-icon" src="/images/social-linkedin-white.svg" alt="linkedin" title="linkedin" />
+                  <img class="social-icon" src="{{ partial "site_root_url.html" "/images/social-linkedin-white.svg" }}" alt="linkedin" title="linkedin" />
                 </a>
               </div>
               <div class="stay-connected-icon">
                 <a class="img-link" href="https://bsky.app/profile/mitocw.bsky.social" target="_blank">
-                  <img class="social-icon" src="/images/social-bluesky-white.svg" alt="bluesky" title="bluesky" />
+                  <img class="social-icon" src="{{ partial "site_root_url.html" "/images/social-bluesky-white.svg" }}" alt="bluesky" title="bluesky" />
                 </a>
               </div>
               <div class="stay-connected-icon">
                 <a class="img-link" href="https://mastodon.social/@mitocw" target="_blank">
-                  <img class="social-icon" src="/images/social-mastodon-white.svg" alt="mastodon" title="mastodon" />
+                  <img class="social-icon" src="{{ partial "site_root_url.html" "/images/social-mastodon-white.svg" }}" alt="mastodon" title="mastodon" />
                 </a>
               </div>
             </div>
@@ -175,16 +175,16 @@
       <h2 class="text-uppercase text-center">Our Corporate and Foundation Supporters</h2>
       <div class="row w-100 justify-content-center">
         <div class="col-12 col-md-3 col-xl-2 d-flex py-md-2 justify-content-center py-3">
-          <img class="sponsor" src="/images/sponsor_logos/ab_initio_logo.jpeg" alt="Ab Initio" />
+          <img class="sponsor" src="{{ partial "site_root_url.html" "/images/sponsor_logos/ab_initio_logo.jpeg" }}" alt="Ab Initio" />
         </div>
         <div class="col-12 col-md-3 col-xl-2 d-flex align-items-center justify-content-center py-3">
-          <img class="sponsor" src="/images/sponsor_logos/mathworks.svg" alt="MathWorks" />
+          <img class="sponsor" src="{{ partial "site_root_url.html" "/images/sponsor_logos/mathworks.svg" }}" alt="MathWorks" />
         </div>
         <div class="col-12 col-md-3 col-xl-2 d-flex align-items-center justify-content-center py-3">
-          <img class="sponsor" src="/images/sponsor_logos/william-and-flora-hewlett-foundation.svg" alt="William and Flora Hewlett Foundation" />
+          <img class="sponsor" src="{{ partial "site_root_url.html" "/images/sponsor_logos/william-and-flora-hewlett-foundation.svg" }}" alt="William and Flora Hewlett Foundation" />
         </div>
         <div class="col-12 col-md-3 col-xl-2 d-flex align-items-center justify-content-center py-3">
-          <img class="sponsor" src="/images/sponsor_logos/mellon-foundation-logo.svg" alt="Andrew W. Mellon Foundation" />
+          <img class="sponsor" src="{{ partial "site_root_url.html" "/images/sponsor_logos/mellon-foundation-logo.svg" }}" alt="Andrew W. Mellon Foundation" />
         </div>
       </div>
     </div>

@@ -16,7 +16,8 @@ const config: Config.InitialOptions = {
   testEnvironment:        "jsdom",
   moduleNameMapper:       { "^sinon$": "sinon/lib/sinon.js" },
   transform:              {
-    "^.+\\.tsx?$": [
+    "\\.(png|svg)$": "<rootDir>www/assets/js/test_file_transformer.js",
+    "^.+\\.tsx?$":   [
       "ts-jest",
       {
         tsconfig: {

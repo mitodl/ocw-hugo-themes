@@ -21,7 +21,8 @@
           </div>
           <div class="carousel-inner d-flex {{ if not $isMobile }}container{{ end }} mt-2 px-0">
             {{ range $index, $courseItem := $courses }}
-              {{- $urlPath := partial "site_root_url.html" $courseItem.id -}}
+              {{- $urlPath := printf "/%s" (strings.TrimPrefix "/" $courseItem.id) -}}
+              {{- /* STATIC_API_BASE_URL does not serve site.Params.urlprefix, so fetch the unprefixed path. course_carousel_card.html adds the prefix to its links. */ -}}
               {{- $url := delimit (slice (strings.TrimSuffix "/" $staticApiBaseUrl) $urlPath "/data.json") "" -}}
               {{ with try (resources.GetRemote $url) }}
                 {{ with .Err }}

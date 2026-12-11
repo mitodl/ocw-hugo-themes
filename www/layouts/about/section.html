@@ -1,6 +1,6 @@
 {{ define "main" }}
 {{ block "header" . }} {{ partialCached "header" . }} {{end}}
-<div id="about-us" class="page-single" style="background-image: url('/images/about/logo-background.png');">
+<div id="about-us" class="page-single" style="background-image: url('{{ partial "site_root_url.html" "/images/about/logo-background.png" }}');">
   <nav class="navbar navbar-expand-lg navbar-light bg-white sticky-top on-page-sub-nav">
     <div class="navbar-brand">
       <span class="navbar-current-active medium-and-below-only">OCW@25</span>
@@ -44,28 +44,28 @@
     <div id="icon-highlights" class="container max-content-width mx-auto pt-5 pb-3">
       <div class="icon-highlights-grid">
         <div class="icon-highlight-item text-center pb-2 pb-lg-5">
-          <img src="/images/about/icon-mit-courses.png" alt="" width="256" height="256" class="mb-3" />
+          <img src="{{ partial "site_root_url.html" "/images/about/icon-mit-courses.png" }}" alt="" width="256" height="256" class="mb-3" />
           <p class="font-weight-bold">2500+ MIT courses</p>
         </div>
         <div class="icon-highlight-item text-center pb-2 pb-lg-5">
-          <img src="/images/about/icon-learners-educators.png" alt="" width="256" height="256" class="mb-3" />
+          <img src="{{ partial "site_root_url.html" "/images/about/icon-learners-educators.png" }}" alt="" width="256" height="256" class="mb-3" />
           <p class="font-weight-bold">500 million+ learners and educators</p>
         </div>
         <div class="icon-highlight-item text-center pb-2 pb-lg-5">
-          <img src="/images/about/icon-academic-use.png" alt="" width="256" height="256" class="mb-3" />
+          <img src="{{ partial "site_root_url.html" "/images/about/icon-academic-use.png" }}" alt="" width="256" height="256" class="mb-3" />
           <p class="font-weight-bold">For both academic and independent use</p>
         </div>
         <div class="icon-highlight-item text-center pb-2 pb-lg-5">
-          <img src="/images/about/icon-youtube-channel.png" alt="" width="256" height="256"
+          <img src="{{ partial "site_root_url.html" "/images/about/icon-youtube-channel.png" }}" alt="" width="256" height="256"
             class="mb-3" />
           <p class="font-weight-bold">Beyond website: YouTube channel &amp; mirror drives</p>
         </div>
         <div class="icon-highlight-item text-center pb-2 pb-lg-5">
-          <img src="/images/about/icon-faculty-insights.png" alt="" width="256" height="256" class="mb-3" />
+          <img src="{{ partial "site_root_url.html" "/images/about/icon-faculty-insights.png" }}" alt="" width="256" height="256" class="mb-3" />
           <p class="font-weight-bold">MIT faculty insights on teaching</p>
         </div>
         <div class="icon-highlight-item text-center pb-2 pb-lg-5">
-          <img src="/images/about/icon-collaborations.png" alt="" width="256" height="256" class="mb-3" />
+          <img src="{{ partial "site_root_url.html" "/images/about/icon-collaborations.png" }}" alt="" width="256" height="256" class="mb-3" />
           <p class="font-weight-bold">Collaborations program with educators</p>
         </div>
       </div>
@@ -165,7 +165,7 @@
       <div id="impact-report" class="pb-7">
         <div class="row no-gutters px-lg-6">
           <div class="col-12 col-lg-6">
-            {{ partial "picture_element.html" (dict "src" "/images/about/impact-report.jpeg" "alt" "Students engaging with MIT OpenCourseWare" "class" "img-responsive w-100" "sizes" "(min-width: 992px) 50vw, 100vw") }}
+            {{ partial "picture_element.html" (dict "src" (partial "site_root_url.html" "/images/about/impact-report.jpeg") "alt" "Students engaging with MIT OpenCourseWare" "class" "img-responsive w-100" "sizes" "(min-width: 992px) 50vw, 100vw") }}
           </div>
           <div class="col-12 col-lg-6 bg-black px-0">
             <div class="d-flex justify-content-center align-items-center h-100 px-sm-7 px-5 py-5">
@@ -291,7 +291,7 @@
               President's Message
             </h1>
             <div id="president-image" class="d-inline-block">
-              {{ partial "picture_element.html" (dict "src" "/images/about/president-kornbluth.jpeg" "class" "img-responsive" "sizes" "(min-width: 992px) 900px, 100vw" "loading" "eager") }}
+              {{ partial "picture_element.html" (dict "src" (partial "site_root_url.html" "/images/about/president-kornbluth.jpeg") "class" "img-responsive" "sizes" "(min-width: 992px) 900px, 100vw" "loading" "eager") }}
               <div class="text-left px-3 px-lg-0 pt-4">
                 MIT President Sally Kornbluth
               </div>

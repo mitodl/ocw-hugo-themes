@@ -7,6 +7,8 @@ import { Aggregation, Facets } from "@mitodl/course-search-utils"
 import { FacetManifest } from "../LearningResources"
 import { SEARCH_COMPACT_UI } from "../lib/constants"
 import Footer from "./Footer"
+import listUiIcon from "../../../static/images/icons/list_ui_icon.png"
+import compactUiIcon from "../../../static/images/icons/compact_ui_icon.png"
 
 interface Props {
   facetMap: FacetManifest
@@ -97,7 +99,7 @@ export default function SearchFilterDrawer(props: Props) {
           type="button"
           aria-label="show detailed results"
         >
-          <img src="/images/icons/list_ui_icon.png" alt="" aria-hidden="true" />
+          <img src={listUiIcon} alt="" aria-hidden="true" />
         </button>
         <button
           onClick={() => updateUI(SEARCH_COMPACT_UI)}
@@ -105,11 +107,7 @@ export default function SearchFilterDrawer(props: Props) {
           type="button"
           aria-label="show compact results"
         >
-          <img
-            src="/images/icons/compact_ui_icon.png"
-            alt=""
-            aria-hidden="true"
-          />
+          <img src={compactUiIcon} alt="" aria-hidden="true" />
         </button>
       </div>
     </div>

@@ -23,34 +23,34 @@ const videos = {
     video_metadata: { youtube_id: "missing-video" }
   },
   unavailable: { file: "/course/missing.mp4" },
-  archive:     { video_files: { archive_url: archiveUrl } },
-  empty:       {}
+  archive:     {
+    video_files:    { archive_url: archiveUrl },
+    video_metadata: { youtube_id: " \t" }
+  },
+  empty: {}
 }
 
 test.each([true, false])(
-  "offline video links reflect the packaged files (bundle present: %s)",
+  "offline playback and download links reflect the packaged files (bundle present: %s)",
   async hasBundle => {
     const source = await fs.mkdtemp(path.join(os.tmpdir(), "ocw-video-links-"))
     try {
       await fs.mkdir(path.join(source, "layouts"))
       await fs.writeFile(
-        path.join(source, "layouts/index.json"),
-        `{{- $links := dict -}}
-{{- range $name, $params := site.Params.videos -}}
+        path.join(source, "layouts/index.html"),
+        `{{- range $name, $params := site.Params.videos -}}
   {{- $resource := dict "Params" $params "RelPermalink" "/courses/offline/resources/video/" -}}
   {{- $download := partial "get_video_download_link.html" (dict "context" $resource "resource" $resource) -}}
-  {{- $watch := partial "video_youtube_link.html" (dict "context" $resource "downloadLink" $download) -}}
-  {{- $links = merge $links (dict $name (dict
-    "download" $download
-    "watch" (in $watch "Watch on YouTube"))) -}}
-{{- end -}}
-{{- $links | jsonify -}}`
+  <section id="{{ $name }}" data-download="{{ $download }}">
+    {{ partial "video_player.html" (dict "context" $resource "downloadLink" $download "archiveUrl" $params.video_files.archive_url "youtubeKey" $params.video_metadata.youtube_id) }}
+    {{ partial "video_youtube_link.html" (dict "context" $resource "downloadLink" $download) }}
+  </section>
+{{- end -}}`
       )
       await fs.writeFile(
         path.join(source, "hugo.json"),
         JSON.stringify({
           baseURL:      "https://example.test/courses/offline/",
-          outputs:      { home: ["JSON"] },
           disableKinds: ["taxonomy", "term", "RSS", "sitemap"],
           params:       { videos },
           module:       {
@@ -64,7 +64,10 @@ test.each([true, false])(
               {
                 source:       path.join(repoRoot, "base-theme/layouts/partials"),
                 target:       "layouts/partials",
-                includeFiles: "video_youtube_link_classes.html"
+                includeFiles: [
+                  "local_video_player.html",
+                  "video_youtube_link_classes.html"
+                ]
               }
             ]
           }
@@ -82,21 +85,39 @@ test.each([true, false])(
 
       await execFileAsync(process.execPath, [hugoCli, "--source", source])
 
-      const links = JSON.parse(
-        await fs.readFile(path.join(source, "public/index.json"), "utf8")
+      const doc = new DOMParser().parseFromString(
+        await fs.readFile(path.join(source, "public/index.html"), "utf8"),
+        "text/html"
       )
-      expect(links).toEqual({
+      const outcomes = Array.from(doc.querySelectorAll("section"), section => [
+        section.id,
+        {
+          download: section.dataset.download,
+          source:
+            section.querySelector("video source")?.getAttribute("src") ?? null,
+          watch:
+            section
+              .querySelector(".video-youtube-link")
+              ?.getAttribute("href") ?? null
+        }
+      ])
+      const localUrl = "../../static_resources/bundled.mp4"
+      expect(Object.fromEntries(outcomes)).toEqual({
         bundled: {
-          download: hasBundle ?
-            "../../static_resources/bundled.mp4" :
-            archiveUrl,
-          watch: !hasBundle
+          download: hasBundle ? localUrl : archiveUrl,
+          source:   hasBundle ? localUrl : null,
+          watch:    hasBundle ? null : "https://www.youtube.com/watch?v=test-video"
         },
-        missing:     { download: archiveUrl, watch: true },
-        unavailable: { download: "", watch: false },
-        archive:     { download: archiveUrl, watch: false },
-        empty:       { download: "", watch: false }
+        missing: {
+          download: archiveUrl,
+          source:   null,
+          watch:    "https://www.youtube.com/watch?v=missing-video"
+        },
+        unavailable: { download: "", source: null, watch: null },
+        archive:     { download: archiveUrl, source: null, watch: null },
+        empty:       { download: "", source: null, watch: null }
       })
+      expect(doc.getElementById("archive")?.textContent?.trim()).toBe("")
       if (hasBundle) {
         expect(
           await fs.readFile(

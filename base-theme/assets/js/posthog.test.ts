@@ -4,7 +4,8 @@ import posthog from "posthog-js"
 jest.mock("posthog-js", () => ({
   init:               jest.fn(),
   register:           jest.fn(),
-  reloadFeatureFlags: jest.fn()
+  reloadFeatureFlags: jest.fn(),
+  unregister:         jest.fn()
 }))
 
 describe("initPostHog", () => {
@@ -44,7 +45,7 @@ describe("initPostHog", () => {
         capture_pageview: true,
         autocapture:      true,
         persistence:      "localStorage+cookie",
-        person_profiles:  "always",
+        person_profiles:  "identified_only",
         loaded:           expect.any(Function)
       })
     )
@@ -52,6 +53,7 @@ describe("initPostHog", () => {
     const initArgs = (posthog.init as jest.Mock).mock.calls[0][1]
     initArgs.loaded()
 
+    expect(posthog.unregister).toHaveBeenCalledWith("$epp")
     expect(posthog.register).toHaveBeenCalledWith({ environment: "test" })
     expect(console.log).toHaveBeenCalledWith("PostHog loaded successfully")
     expect(result).toBe(posthog)

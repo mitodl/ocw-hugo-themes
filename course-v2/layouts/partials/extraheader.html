@@ -7,7 +7,7 @@
   {{ if $renderSearchIcon}}
     {{ $variants := partial "search_variants.html" }}
     {{ range $variants }}
-      {{ $href := "/search/" }}
+      {{ $href := partial "site_root_url.html" "/search/" }}
       {{ if eq . "learn" }}
         {{ $href = partial "get_learn_search_url.html" dict }}
       {{ end }}

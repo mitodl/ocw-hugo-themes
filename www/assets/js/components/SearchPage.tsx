@@ -27,6 +27,8 @@ import {
 } from "../lib/constants"
 import { emptyOrNil, isDoubleQuoted } from "../lib/util"
 import { FacetManifest, LearningResourceResult } from "../LearningResources"
+import listUiIcon from "../../../static/images/icons/list_ui_icon.png"
+import compactUiIcon from "../../../static/images/icons/compact_ui_icon.png"
 
 const COURSE_FACETS: FacetManifest = [
   ["department_name", "Departments", true, true],
@@ -263,11 +265,7 @@ export default function SearchPage(props: SearchPageProps) {
                     type="button"
                     aria-label="show detailed results"
                   >
-                    <img
-                      src="/images/icons/list_ui_icon.png"
-                      alt=""
-                      aria-hidden="true"
-                    />
+                    <img src={listUiIcon} alt="" aria-hidden="true" />
                   </button>
                   <button
                     onClick={() => updateUI(SEARCH_COMPACT_UI)}
@@ -275,11 +273,7 @@ export default function SearchPage(props: SearchPageProps) {
                     type="button"
                     aria-label="show compact results"
                   >
-                    <img
-                      src="/images/icons/compact_ui_icon.png"
-                      alt=""
-                      aria-hidden="true"
-                    />
+                    <img src={compactUiIcon} alt="" aria-hidden="true" />
                   </button>
                 </div>
               </ul>

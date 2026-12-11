@@ -1,4 +1,4 @@
-{{ $youtubeID := trim (.context.Params.video_metadata.youtube_id | default "") " " }}
+{{ $youtubeID := trim (.context.Params.video_metadata.youtube_id | default "") " \t\r\n" }}
 {{ if and $youtubeID (not (partial "local_video_file.html" .downloadLink)) }}
   {{ $startTime := trim (.context.Params.start_time | default "" | string) " " }}
   <div class="my-3">
