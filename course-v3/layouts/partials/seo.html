@@ -6,7 +6,9 @@
   {{- $defaultMetadataDescription := "MIT OpenCourseWare is a web based publication of virtually all MIT course content. OCW is open and available to the world and is a permanent MIT activity" -}}
   {{- $metaDataDescription := $defaultMetadataDescription -}}
   {{- if .IsHome -}}
-  {{- $metaDataDescription = (.Site.Data.course.course_description | plainify) | default $defaultMetadataDescription -}}
+  {{- $metaDataDescription = (.Site.Data.course.course_description | default "" | .RenderString | plainify | htmlUnescape) | default $defaultMetadataDescription -}}
+  {{- else if eq .Params.content_type "resource-list" -}}
+  {{- $metaDataDescription = (.Params.description | default "" | .RenderString | plainify | htmlUnescape) | default $defaultMetadataDescription -}}
   {{- else -}}
   {{- $metaDataDescription = (.Params.description | plainify) | default $defaultMetadataDescription -}}
   {{- end -}}
