@@ -169,14 +169,17 @@ $mit-learn-font-weight-bold: 700;
   height: 40px;
 }
 
-// Search and Support Buttons (one icon button component in Figma)
+// Search and Support Buttons
+//
+// One 40px icon button in the Figma top nav. Its hover state only brightens
+// the icon, so the hover background stays in the mobile layout alone.
 
 .mit-learn-search-button,
 .mit-learn-support-button {
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding: 8px 16px;
+  padding: 8px;
   gap: 10px;
   height: 40px;
   border-radius: 4px;
@@ -189,7 +192,10 @@ $mit-learn-font-weight-bold: 700;
 
   &:hover {
     color: $mit-learn-white;
-    background: rgba(255, 255, 255, 0.1);
+
+    @include media-breakpoint-down(md) {
+      background: rgba(255, 255, 255, 0.1);
+    }
 
     svg,
     .remixicon {
@@ -204,14 +210,9 @@ $mit-learn-font-weight-bold: 700;
     opacity: 0.5;
     fill: $mit-learn-white;
   }
-
-  @include media-breakpoint-down(md) {
-    padding: 8px;
-  }
 }
 
-// Phones have no room for a second icon button: below about 430px it pushes
-// the MIT logo past the right edge.
+// Phones keep their header as it was, without the support button.
 .mit-learn-header-mobile .mit-learn-support-button {
   @include media-breakpoint-down(xs) {
     display: none;

@@ -106,15 +106,22 @@ test.describe("MIT Learn Header", () => {
     await expect(supportLink).toBeVisible()
     await expect(supportLink).toHaveAttribute("href", /\/support$/)
 
-    // Same icon button as search, 16px after it, as in the Figma top nav.
+    // Two 40px icon buttons, 16px apart, as in the Figma top nav.
     const searchBox = await header
       .locator(".mit-learn-search-button")
       .boundingBox()
     const supportBox = await supportLink.boundingBox()
-    expect(supportBox!.width).toBe(searchBox!.width)
-    expect(supportBox!.height).toBe(searchBox!.height)
+    expect([searchBox!.width, searchBox!.height]).toEqual([40, 40])
+    expect([supportBox!.width, supportBox!.height]).toEqual([40, 40])
     expect(supportBox!.y).toBe(searchBox!.y)
     expect(supportBox!.x - (searchBox!.x + searchBox!.width)).toBe(16)
+
+    // Figma's hover state brightens the icon and adds no background.
+    const icon = supportLink.locator("svg")
+    await expect(icon).toHaveCSS("opacity", "0.5")
+    await supportLink.hover()
+    await expect(icon).toHaveCSS("opacity", "1")
+    await expect(supportLink).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   })
 
   test("Support link shows in the tablet header when the support-page flag is on", async ({
