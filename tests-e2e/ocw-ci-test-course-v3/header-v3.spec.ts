@@ -110,21 +110,26 @@ test.describe("MIT Learn Header", () => {
       await expect(supportLink).toBeVisible()
       await expect(supportLink).toHaveAttribute("href", /\/support$/)
 
-      // Two 40px icon buttons, 16px apart, as in the Figma top nav.
-      const searchBox = await header
-        .locator(".mit-learn-search-button")
-        .boundingBox()
-      const supportBox = await supportLink.boundingBox()
-      expect([searchBox!.width, searchBox!.height]).toEqual([40, 40])
-      expect([supportBox!.width, supportBox!.height]).toEqual([40, 40])
-      expect(supportBox!.y).toBe(searchBox!.y)
-      expect(supportBox!.x - (searchBox!.x + searchBox!.width)).toBe(16)
+      // Two 40px icon buttons, 16px apart, as in the Figma top nav. Measured
+      // in one pass, since the user menu mounts later and shifts both.
+      const [searchBox, supportBox] = await header.evaluate(el =>
+        [".mit-learn-search-button", ".mit-learn-support-button"].map(sel =>
+          el.querySelector(sel)!.getBoundingClientRect().toJSON()
+        )
+      )
+      expect([searchBox.width, searchBox.height]).toEqual([40, 40])
+      expect([supportBox.width, supportBox.height]).toEqual([40, 40])
+      expect(supportBox.y).toBe(searchBox.y)
+      expect(supportBox.x - searchBox.right).toBeCloseTo(16)
 
       // Figma's hover state brightens the icon and adds no background.
+      // Hover again if the user menu shifts the link from under the pointer.
       const icon = supportLink.locator("svg")
       await expect(icon).toHaveCSS("opacity", "0.5")
-      await supportLink.hover()
-      await expect(icon).toHaveCSS("opacity", "1")
+      await expect(async () => {
+        await supportLink.hover()
+        await expect(icon).toHaveCSS("opacity", "1", { timeout: 1000 })
+      }).toPass()
       await expect(supportLink).toHaveCSS(
         "background-color",
         "rgba(0, 0, 0, 0)"
