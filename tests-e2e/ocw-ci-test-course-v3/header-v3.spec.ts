@@ -129,16 +129,17 @@ test.describe("MIT Learn Header", () => {
       await expect(async () => {
         await supportLink.hover()
         await expect(icon).toHaveCSS("opacity", "1", { timeout: 1000 })
+        await expect(supportLink).toHaveCSS(
+          "background-color",
+          "rgba(0, 0, 0, 0)",
+          { timeout: 1000 }
+        )
       }).toPass()
-      await expect(supportLink).toHaveCSS(
-        "background-color",
-        "rgba(0, 0, 0, 0)"
-      )
     })
 
     // Phones and tablets get the mobile header, which stays as it was.
     for (const width of [375, 991]) {
-      test(`stays out of the ${width}px header when the support-page flag is on`, async ({
+      test(`leaves the ${width}px header as it was when the support-page flag is on`, async ({
         page,
         siteAlias
       }) => {
@@ -153,6 +154,19 @@ test.describe("MIT Learn Header", () => {
           page.locator(".mit-learn-header-mobile .mit-learn-support-button")
         ).toHaveCount(0)
         await expect(page.locator(".mit-learn-support-button")).toBeHidden()
+
+        // Search keeps its hover background here, unlike on desktop.
+        const search = page.locator(
+          ".mit-learn-header-mobile .mit-learn-search-button"
+        )
+        await expect(async () => {
+          await search.hover()
+          await expect(search).toHaveCSS(
+            "background-color",
+            "rgba(255, 255, 255, 0.1)",
+            { timeout: 1000 }
+          )
+        }).toPass()
       })
     }
   })
