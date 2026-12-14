@@ -76,72 +76,82 @@ test.describe("MIT Learn Header", () => {
     await expect(searchButton).toHaveAttribute("href", /\/search$/)
   })
 
-  test("Support link is hidden while the support-page flag is off", async ({
-    page,
-    siteAlias
-  }) => {
-    await answerFlags(page, [])
-    const course = new CoursePage(page, siteAlias)
-    await course.goto("/")
-    await waitForFlags(page)
-
-    const supportLink = page.locator(".mit-learn-support-button")
-    await expect(supportLink).toHaveCount(1)
-    await expect(supportLink).toBeHidden()
-  })
-
-  test("Support link sits after search and links to /support when the support-page flag is on", async ({
-    page,
-    siteAlias
-  }) => {
-    await answerFlags(page, [SUPPORT_PAGE_FLAG])
-    const course = new CoursePage(page, siteAlias)
-    await course.goto("/")
-
-    const header = page.locator(".mit-learn-header-desktop")
-    const supportLink = header.getByRole("link", {
-      name: "Support open education"
+  test.describe("Support link", () => {
+    // The offline bundle doesn't load PostHog, so the link never shows there.
+    test.beforeEach(({ siteAlias }) => {
+      test.skip(siteAlias !== "course-v3", "Online only")
     })
-    await expect(supportLink).toBeVisible()
-    await expect(supportLink).toHaveAttribute("href", /\/support$/)
 
-    // Two 40px icon buttons, 16px apart, as in the Figma top nav.
-    const searchBox = await header
-      .locator(".mit-learn-search-button")
-      .boundingBox()
-    const supportBox = await supportLink.boundingBox()
-    expect([searchBox!.width, searchBox!.height]).toEqual([40, 40])
-    expect([supportBox!.width, supportBox!.height]).toEqual([40, 40])
-    expect(supportBox!.y).toBe(searchBox!.y)
-    expect(supportBox!.x - (searchBox!.x + searchBox!.width)).toBe(16)
-
-    // Figma's hover state brightens the icon and adds no background.
-    const icon = supportLink.locator("svg")
-    await expect(icon).toHaveCSS("opacity", "0.5")
-    await supportLink.hover()
-    await expect(icon).toHaveCSS("opacity", "1")
-    await expect(supportLink).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
-  })
-
-  // Phones and tablets get the mobile header, which stays as it was.
-  for (const width of [375, 991]) {
-    test(`Support link stays out of the ${width}px header when the support-page flag is on`, async ({
+    test("is hidden while the support-page flag is off", async ({
       page,
       siteAlias
     }) => {
-      await page.setViewportSize({ width, height: 812 })
-      await answerFlags(page, [SUPPORT_PAGE_FLAG])
+      await answerFlags(page, [])
       const course = new CoursePage(page, siteAlias)
       await course.goto("/")
       await waitForFlags(page)
 
-      await expect(page.locator(".mit-learn-header-mobile")).toBeVisible()
-      await expect(
-        page.locator(".mit-learn-header-mobile .mit-learn-support-button")
-      ).toHaveCount(0)
-      await expect(page.locator(".mit-learn-support-button")).toBeHidden()
+      const supportLink = page.locator(".mit-learn-support-button")
+      await expect(supportLink).toHaveCount(1)
+      await expect(supportLink).toBeHidden()
     })
-  }
+
+    test("sits after search and links to /support when the support-page flag is on", async ({
+      page,
+      siteAlias
+    }) => {
+      await answerFlags(page, [SUPPORT_PAGE_FLAG])
+      const course = new CoursePage(page, siteAlias)
+      await course.goto("/")
+
+      const header = page.locator(".mit-learn-header-desktop")
+      const supportLink = header.getByRole("link", {
+        name: "Support open education"
+      })
+      await expect(supportLink).toBeVisible()
+      await expect(supportLink).toHaveAttribute("href", /\/support$/)
+
+      // Two 40px icon buttons, 16px apart, as in the Figma top nav.
+      const searchBox = await header
+        .locator(".mit-learn-search-button")
+        .boundingBox()
+      const supportBox = await supportLink.boundingBox()
+      expect([searchBox!.width, searchBox!.height]).toEqual([40, 40])
+      expect([supportBox!.width, supportBox!.height]).toEqual([40, 40])
+      expect(supportBox!.y).toBe(searchBox!.y)
+      expect(supportBox!.x - (searchBox!.x + searchBox!.width)).toBe(16)
+
+      // Figma's hover state brightens the icon and adds no background.
+      const icon = supportLink.locator("svg")
+      await expect(icon).toHaveCSS("opacity", "0.5")
+      await supportLink.hover()
+      await expect(icon).toHaveCSS("opacity", "1")
+      await expect(supportLink).toHaveCSS(
+        "background-color",
+        "rgba(0, 0, 0, 0)"
+      )
+    })
+
+    // Phones and tablets get the mobile header, which stays as it was.
+    for (const width of [375, 991]) {
+      test(`stays out of the ${width}px header when the support-page flag is on`, async ({
+        page,
+        siteAlias
+      }) => {
+        await page.setViewportSize({ width, height: 812 })
+        await answerFlags(page, [SUPPORT_PAGE_FLAG])
+        const course = new CoursePage(page, siteAlias)
+        await course.goto("/")
+        await waitForFlags(page)
+
+        await expect(page.locator(".mit-learn-header-mobile")).toBeVisible()
+        await expect(
+          page.locator(".mit-learn-header-mobile .mit-learn-support-button")
+        ).toHaveCount(0)
+        await expect(page.locator(".mit-learn-support-button")).toBeHidden()
+      })
+    }
+  })
 
   test("Menu button opens navigation drawer", async ({ page, siteAlias }) => {
     const course = new CoursePage(page, siteAlias)
