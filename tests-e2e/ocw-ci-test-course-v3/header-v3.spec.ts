@@ -85,10 +85,9 @@ test.describe("MIT Learn Header", () => {
     await course.goto("/")
     await waitForFlags(page)
 
-    const supportLinks = page.locator(".mit-learn-support-button")
-    await expect(supportLinks).toHaveCount(2)
-    await expect(supportLinks.first()).toBeHidden()
-    await expect(supportLinks.last()).toBeHidden()
+    const supportLink = page.locator(".mit-learn-support-button")
+    await expect(supportLink).toHaveCount(1)
+    await expect(supportLink).toBeHidden()
   })
 
   test("Support link sits after search and links to /support when the support-page flag is on", async ({
@@ -124,39 +123,25 @@ test.describe("MIT Learn Header", () => {
     await expect(supportLink).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   })
 
-  test("Support link shows in the tablet header when the support-page flag is on", async ({
-    page,
-    siteAlias
-  }) => {
-    await page.setViewportSize({ width: 768, height: 1024 })
-    await answerFlags(page, [SUPPORT_PAGE_FLAG])
-    const course = new CoursePage(page, siteAlias)
-    await course.goto("/")
+  // Phones and tablets get the mobile header, which stays as it was.
+  for (const width of [375, 991]) {
+    test(`Support link stays out of the ${width}px header when the support-page flag is on`, async ({
+      page,
+      siteAlias
+    }) => {
+      await page.setViewportSize({ width, height: 812 })
+      await answerFlags(page, [SUPPORT_PAGE_FLAG])
+      const course = new CoursePage(page, siteAlias)
+      await course.goto("/")
+      await waitForFlags(page)
 
-    const supportLink = page
-      .locator(".mit-learn-header-mobile")
-      .getByRole("link", { name: "Support open education" })
-    await expect(supportLink).toBeVisible()
-    await expect(supportLink).toHaveAttribute("href", /\/support$/)
-  })
-
-  test("Support link stays out of the phone header when the support-page flag is on", async ({
-    page,
-    siteAlias
-  }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await answerFlags(page, [SUPPORT_PAGE_FLAG])
-    const course = new CoursePage(page, siteAlias)
-    await course.goto("/")
-    await waitForFlags(page)
-
-    const header = page.locator(".mit-learn-header-mobile")
-    await expect(header.locator(".mit-learn-support-button")).toBeHidden()
-
-    // A second icon button would push the MIT logo past the viewport edge.
-    const mitLogo = await header.locator(".mit-logo-link").boundingBox()
-    expect(mitLogo!.x + mitLogo!.width).toBeLessThanOrEqual(375)
-  })
+      await expect(page.locator(".mit-learn-header-mobile")).toBeVisible()
+      await expect(
+        page.locator(".mit-learn-header-mobile .mit-learn-support-button")
+      ).toHaveCount(0)
+      await expect(page.locator(".mit-learn-support-button")).toBeHidden()
+    })
+  }
 
   test("Menu button opens navigation drawer", async ({ page, siteAlias }) => {
     const course = new CoursePage(page, siteAlias)

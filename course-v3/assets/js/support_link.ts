@@ -11,15 +11,10 @@ export const SUPPORT_PAGE_FLAG = "support-page"
 export function initSupportLink(
   posthog: Pick<PostHog, "onFeatureFlags">
 ): void {
-  const links = Array.from(
-    document.querySelectorAll<HTMLElement>(".mit-learn-support-button")
-  )
-  if (links.length === 0) return
+  const link = document.querySelector<HTMLElement>(".mit-learn-support-button")
+  if (!link) return
 
   posthog.onFeatureFlags((flags, _variants, context) => {
-    const enabled = !context?.errorsLoading && flags.includes(SUPPORT_PAGE_FLAG)
-    for (const link of links) {
-      link.hidden = !enabled
-    }
+    link.hidden = context?.errorsLoading || !flags.includes(SUPPORT_PAGE_FLAG)
   })
 }

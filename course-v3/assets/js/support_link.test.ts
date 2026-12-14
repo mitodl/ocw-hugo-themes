@@ -16,16 +16,12 @@ const makePostHog = () => {
   return { posthog, sendFlags }
 }
 
-const supportLinks = () =>
-  Array.from(
-    document.querySelectorAll<HTMLAnchorElement>(".mit-learn-support-button")
-  )
+const supportLink = () =>
+  document.querySelector<HTMLAnchorElement>(".mit-learn-support-button")!
 
 describe("support_link", () => {
   beforeEach(() => {
-    // The header renders a desktop and a mobile layout copy, both hidden.
     document.body.innerHTML = `
-      <a href="/support" class="mit-learn-support-button" hidden></a>
       <a href="/support" class="mit-learn-support-button" hidden></a>
     `
   })
@@ -34,14 +30,13 @@ describe("support_link", () => {
     document.body.innerHTML = ""
   })
 
-  test("shows every copy of the link when the flag is on", () => {
+  test("shows the link when the flag is on", () => {
     const { posthog, sendFlags } = makePostHog()
     initSupportLink(posthog)
 
     sendFlags([SUPPORT_PAGE_FLAG])
 
-    expect(supportLinks()).toHaveLength(2)
-    expect(supportLinks().every(link => !link.hidden)).toBe(true)
+    expect(supportLink().hidden).toBe(false)
   })
 
   test("keeps the link hidden when the flag is off", () => {
@@ -50,7 +45,7 @@ describe("support_link", () => {
 
     sendFlags(["some-other-flag"])
 
-    expect(supportLinks().every(link => link.hidden)).toBe(true)
+    expect(supportLink().hidden).toBe(true)
   })
 
   test("keeps the link hidden when flags fail to load", () => {
@@ -59,7 +54,7 @@ describe("support_link", () => {
 
     sendFlags([SUPPORT_PAGE_FLAG], { errorsLoading: true })
 
-    expect(supportLinks().every(link => link.hidden)).toBe(true)
+    expect(supportLink().hidden).toBe(true)
   })
 
   test("hides the link again when a later answer turns the flag off", () => {
@@ -69,7 +64,7 @@ describe("support_link", () => {
     sendFlags([SUPPORT_PAGE_FLAG])
     sendFlags([])
 
-    expect(supportLinks().every(link => link.hidden)).toBe(true)
+    expect(supportLink().hidden).toBe(true)
   })
 
   test("does not ask for flags when the page has no link", () => {

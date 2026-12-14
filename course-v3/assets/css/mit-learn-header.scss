@@ -212,13 +212,6 @@ $mit-learn-font-weight-bold: 700;
   }
 }
 
-// Phones keep their header as it was, without the support button.
-.mit-learn-header-mobile .mit-learn-support-button {
-  @include media-breakpoint-down(xs) {
-    display: none;
-  }
-}
-
 // User Menu
 
 // smoot-design's UserMenu owns its own appearance; the container only places
