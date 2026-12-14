@@ -1,5 +1,42 @@
+import type { Page } from "@playwright/test"
 import { test, expect } from "../util/fixtures"
 import { CoursePage } from "../util"
+
+const SUPPORT_PAGE_FLAG = "support-page"
+
+type FlagsWindow = Window & { __flagsAnswered?: boolean }
+
+/**
+ * Answer PostHog's onFeatureFlags with the given flags: intercept the client
+ * course-v3.tsx assigns to window.posthog and replace its onFeatureFlags.
+ * window.__flagsAnswered turns true once the answer has been handled.
+ */
+const answerFlags = (page: Page, flags: string[]) =>
+  page.addInitScript(flags => {
+    type FlagsCallback = (
+      flags: string[],
+      variants: Record<string, string | boolean>,
+      context?: { errorsLoading?: boolean }
+    ) => void
+    let client: unknown
+    Object.defineProperty(window, "posthog", {
+      configurable: true,
+      get:          () => client,
+      set:          (value: { onFeatureFlags: unknown }) => {
+        value.onFeatureFlags = (callback: FlagsCallback) => {
+          window.setTimeout(() => {
+            callback(flags, {}, { errorsLoading: false })
+            ;(window as FlagsWindow).__flagsAnswered = true
+          })
+          return () => undefined
+        }
+        client = value
+      }
+    })
+  }, flags)
+
+const waitForFlags = (page: Page) =>
+  page.waitForFunction(() => (window as FlagsWindow).__flagsAnswered === true)
 
 test.describe("MIT Learn Header", () => {
   test("Header is visible and contains MIT Learn logo", async ({
@@ -37,6 +74,81 @@ test.describe("MIT Learn Header", () => {
     await expect(searchButton).toBeVisible()
     // Check that href ends with /search (base URL may vary by environment)
     await expect(searchButton).toHaveAttribute("href", /\/search$/)
+  })
+
+  test("Support link is hidden while the support-page flag is off", async ({
+    page,
+    siteAlias
+  }) => {
+    await answerFlags(page, [])
+    const course = new CoursePage(page, siteAlias)
+    await course.goto("/")
+    await waitForFlags(page)
+
+    const supportLinks = page.locator(".mit-learn-support-button")
+    await expect(supportLinks).toHaveCount(2)
+    await expect(supportLinks.first()).toBeHidden()
+    await expect(supportLinks.last()).toBeHidden()
+  })
+
+  test("Support link sits after search and links to /support when the support-page flag is on", async ({
+    page,
+    siteAlias
+  }) => {
+    await answerFlags(page, [SUPPORT_PAGE_FLAG])
+    const course = new CoursePage(page, siteAlias)
+    await course.goto("/")
+
+    const header = page.locator(".mit-learn-header-desktop")
+    const supportLink = header.getByRole("link", {
+      name: "Support open education"
+    })
+    await expect(supportLink).toBeVisible()
+    await expect(supportLink).toHaveAttribute("href", /\/support$/)
+
+    // Same icon button as search, 16px after it, as in the Figma top nav.
+    const searchBox = await header
+      .locator(".mit-learn-search-button")
+      .boundingBox()
+    const supportBox = await supportLink.boundingBox()
+    expect(supportBox!.width).toBe(searchBox!.width)
+    expect(supportBox!.height).toBe(searchBox!.height)
+    expect(supportBox!.y).toBe(searchBox!.y)
+    expect(supportBox!.x - (searchBox!.x + searchBox!.width)).toBe(16)
+  })
+
+  test("Support link shows in the tablet header when the support-page flag is on", async ({
+    page,
+    siteAlias
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await answerFlags(page, [SUPPORT_PAGE_FLAG])
+    const course = new CoursePage(page, siteAlias)
+    await course.goto("/")
+
+    const supportLink = page
+      .locator(".mit-learn-header-mobile")
+      .getByRole("link", { name: "Support open education" })
+    await expect(supportLink).toBeVisible()
+    await expect(supportLink).toHaveAttribute("href", /\/support$/)
+  })
+
+  test("Support link stays out of the phone header when the support-page flag is on", async ({
+    page,
+    siteAlias
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await answerFlags(page, [SUPPORT_PAGE_FLAG])
+    const course = new CoursePage(page, siteAlias)
+    await course.goto("/")
+    await waitForFlags(page)
+
+    const header = page.locator(".mit-learn-header-mobile")
+    await expect(header.locator(".mit-learn-support-button")).toBeHidden()
+
+    // A second icon button would push the MIT logo past the viewport edge.
+    const mitLogo = await header.locator(".mit-logo-link").boundingBox()
+    expect(mitLogo!.x + mitLogo!.width).toBeLessThanOrEqual(375)
   })
 
   test("Menu button opens navigation drawer", async ({ page, siteAlias }) => {

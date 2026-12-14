@@ -169,9 +169,10 @@ $mit-learn-font-weight-bold: 700;
   height: 40px;
 }
 
-// Search Button
+// Search and Support Buttons (one icon button component in Figma)
 
-.mit-learn-search-button {
+.mit-learn-search-button,
+.mit-learn-support-button {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -206,6 +207,14 @@ $mit-learn-font-weight-bold: 700;
 
   @include media-breakpoint-down(md) {
     padding: 8px;
+  }
+}
+
+// Phones have no room for a second icon button: below about 430px it pushes
+// the MIT logo past the right edge.
+.mit-learn-header-mobile .mit-learn-support-button {
+  @include media-breakpoint-down(xs) {
+    display: none;
   }
 }
 
