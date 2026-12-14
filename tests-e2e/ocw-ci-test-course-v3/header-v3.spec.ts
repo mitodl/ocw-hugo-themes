@@ -1,8 +1,7 @@
 import type { Page } from "@playwright/test"
 import { test, expect } from "../util/fixtures"
 import { CoursePage } from "../util"
-
-const SUPPORT_PAGE_FLAG = "support-page"
+import { SUPPORT_PAGE_FLAG } from "../../course-v3/assets/js/support_link"
 
 type FlagsWindow = Window & { __flagsAnswered?: boolean }
 
