@@ -212,6 +212,16 @@ $mit-learn-font-weight-bold: 700;
   }
 }
 
+// In the mobile header the support icon sits 20px from the search icon and
+// 20px from the user menu, counting the buttons' 8px padding.
+.mit-learn-header-mobile .mit-learn-support-button {
+  margin-left: 4px;
+
+  &:not([hidden]) + .mit-learn-user-menu-container {
+    margin-left: 12px;
+  }
+}
+
 // User Menu
 
 // smoot-design's UserMenu owns its own appearance; the container only places

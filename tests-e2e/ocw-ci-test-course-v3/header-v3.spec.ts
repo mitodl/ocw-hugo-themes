@@ -37,6 +37,51 @@ const answerFlags = (page: Page, flags: string[]) =>
 const waitForFlags = (page: Page) =>
   page.waitForFunction(() => (window as FlagsWindow).__flagsAnswered === true)
 
+/**
+ * Answer the Learn API's users/me, so the user menu renders right away instead
+ * of after the real request fails.
+ */
+const answerUserMe = (page: Page, loggedIn: boolean) =>
+  page.route(/\/api\/v0\/users\/me\//, route => {
+    const request = route.request().headers()
+    const headers = {
+      "access-control-allow-origin":      request.origin ?? "*",
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers":
+        request["access-control-request-headers"] ?? "*"
+    }
+    return route.request().method() === "OPTIONS" ?
+      route.fulfill({ status: 204, headers }) :
+      route.fulfill({
+        headers,
+        json: loggedIn ?
+          { id: 1, is_authenticated: true, profile: { name: "Test User" } } :
+          { is_authenticated: false }
+      })
+  })
+
+// The user menu's own control: a log in link, or a menu button when logged in.
+const MOBILE_USER_MENU = ".mit-learn-user-menu-container :is(a, button)"
+
+type Box = { left: number; right: number; width: number; height: number }
+
+/**
+ * Boxes in the mobile header, measured in one pass, since the user menu
+ * mounts late and shifts the row.
+ */
+const measureMobileHeader = (page: Page) =>
+  page.locator(".mit-learn-header-mobile").evaluate((el, userMenu) => {
+    const box = (sel: string): Box =>
+      el.querySelector(sel)!.getBoundingClientRect().toJSON()
+    return {
+      searchIcon:  box(".mit-learn-search-button svg"),
+      support:     box(".mit-learn-support-button"),
+      supportIcon: box(".mit-learn-support-button svg"),
+      user:        box(userMenu),
+      mitLogo:     box(".mit-logo-link")
+    }
+  }, MOBILE_USER_MENU)
+
 test.describe("MIT Learn Header", () => {
   test("Header is visible and contains MIT Learn logo", async ({
     page,
@@ -90,9 +135,11 @@ test.describe("MIT Learn Header", () => {
       await course.goto("/")
       await waitForFlags(page)
 
-      const supportLink = page.locator(".mit-learn-support-button")
-      await expect(supportLink).toHaveCount(1)
-      await expect(supportLink).toBeHidden()
+      // One link each in the desktop and mobile header.
+      const supportLinks = page.locator(".mit-learn-support-button")
+      await expect(supportLinks).toHaveCount(2)
+      await expect(supportLinks.first()).toBeHidden()
+      await expect(supportLinks.last()).toBeHidden()
     })
 
     test("sits after search and links to /support when the support-page flag is on", async ({
@@ -137,23 +184,31 @@ test.describe("MIT Learn Header", () => {
       }).toPass()
     })
 
-    // Phones and tablets get the mobile header, which stays as it was.
+    // Phones and tablets get the mobile header.
     for (const width of [375, 991]) {
-      test(`leaves the ${width}px header as it was when the support-page flag is on`, async ({
+      test(`shows in the ${width}px header with icons 20px apart when the support-page flag is on`, async ({
         page,
         siteAlias
       }) => {
         await page.setViewportSize({ width, height: 812 })
         await answerFlags(page, [SUPPORT_PAGE_FLAG])
+        await answerUserMe(page, false)
         const course = new CoursePage(page, siteAlias)
         await course.goto("/")
-        await waitForFlags(page)
 
-        await expect(page.locator(".mit-learn-header-mobile")).toBeVisible()
-        await expect(
-          page.locator(".mit-learn-header-mobile .mit-learn-support-button")
-        ).toHaveCount(0)
-        await expect(page.locator(".mit-learn-support-button")).toBeHidden()
+        const header = page.locator(".mit-learn-header-mobile")
+        const supportLink = header.getByRole("link", {
+          name: "Support open education"
+        })
+        await expect(supportLink).toBeVisible()
+        await expect(supportLink).toHaveAttribute("href", /\/support$/)
+        await expect(header.locator(MOBILE_USER_MENU)).toBeVisible()
+
+        const boxes = await measureMobileHeader(page)
+        expect([boxes.support.width, boxes.support.height]).toEqual([40, 40])
+        expect(boxes.supportIcon.left - boxes.searchIcon.right).toBeCloseTo(20)
+        expect(boxes.user.left - boxes.supportIcon.right).toBeCloseTo(20)
+        expect(boxes.mitLogo.right).toBeLessThanOrEqual(width - 16)
 
         // Search keeps its hover background here, unlike on desktop.
         const search = page.locator(
@@ -169,6 +224,30 @@ test.describe("MIT Learn Header", () => {
         }).toPass()
       })
     }
+
+    test("fits the 375px header when logged in and the support-page flag is on", async ({
+      page,
+      siteAlias
+    }) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await answerFlags(page, [SUPPORT_PAGE_FLAG])
+      await answerUserMe(page, true)
+      const course = new CoursePage(page, siteAlias)
+      await course.goto("/")
+
+      // Logged in, the user menu shows the avatar and a down arrow.
+      const header = page.locator(".mit-learn-header-mobile")
+      await expect(
+        header.getByRole("button", { name: "User Menu" })
+      ).toBeVisible()
+      await expect(
+        header.getByRole("link", { name: "Support open education" })
+      ).toBeVisible()
+
+      const boxes = await measureMobileHeader(page)
+      expect(boxes.user.left - boxes.supportIcon.right).toBeCloseTo(20)
+      expect(boxes.mitLogo.right).toBeLessThanOrEqual(375)
+    })
   })
 
   test("Menu button opens navigation drawer", async ({ page, siteAlias }) => {
