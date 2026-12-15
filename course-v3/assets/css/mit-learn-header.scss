@@ -248,6 +248,21 @@ $mit-learn-font-weight-bold: 700;
   fill: $mit-learn-white;
 }
 
+// The mobile header shows the MIT logo at 48x24 with no padding, as on
+// learn.mit.edu, which leaves room for the support button on phones.
+.mit-learn-header-mobile {
+  .mit-learn-official-logo {
+    padding: 0;
+    width: 48px;
+    height: 24px;
+  }
+
+  .mit-learn-official-logo-img {
+    width: 48px;
+    height: 24px;
+  }
+}
+
 // Desktop Layout
 
 .mit-learn-header-desktop {
