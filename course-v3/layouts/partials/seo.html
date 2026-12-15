@@ -1,7 +1,7 @@
 {{ define "seo" }}
 
   <!-- default value for the meta description -->
-  {{- $defaultMetadataDescription := "Study subjects in depth with free MIT courses, from approachable introductions to rigorous academic materials" -}}
+  {{- $defaultMetadataDescription := "Study subjects in depth with free MIT courses, from approachable introductions to rigorous academic materials." -}}
   {{- $metaDataDescription := $defaultMetadataDescription -}}
   {{- if .IsHome -}}
   {{- $metaDataDescription = (.Site.Data.course.course_description | plainify) | default $defaultMetadataDescription -}}
