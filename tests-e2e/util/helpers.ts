@@ -21,3 +21,12 @@ export async function expectTriggerToOpenANewTab(
   await newTab.waitForURL(url, { waitUntil: "commit" })
   await expect(newTab).toHaveURL(url)
 }
+
+/**
+ * Parses the JSON-LD structured data block on the page.
+ */
+export const readJsonLd = async (page: Page) =>
+  JSON.parse(
+    (await page.locator('script[type="application/ld+json"]').textContent()) ??
+      ""
+  )
