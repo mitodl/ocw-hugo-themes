@@ -1,5 +1,75 @@
+import type { Page } from "@playwright/test"
 import { test, expect } from "../util/fixtures"
 import { CoursePage } from "../util"
+import { SUPPORT_PAGE_FLAG } from "../../course-v3/assets/js/support_link"
+
+type FlagsWindow = Window & { __flagsAnswered?: boolean }
+
+/**
+ * Answer PostHog's onFeatureFlags with the given flags: intercept the client
+ * course-v3.tsx assigns to window.posthog and replace its onFeatureFlags.
+ * window.__flagsAnswered turns true once the answer has been handled.
+ */
+const answerFlags = (page: Page, flags: string[]) =>
+  page.addInitScript(flags => {
+    type FlagsCallback = (
+      flags: string[],
+      variants: Record<string, string | boolean>,
+      context?: { errorsLoading?: boolean }
+    ) => void
+    let client: unknown
+    Object.defineProperty(window, "posthog", {
+      configurable: true,
+      get:          () => client,
+      set:          (value: { onFeatureFlags: unknown }) => {
+        value.onFeatureFlags = (callback: FlagsCallback) => {
+          window.setTimeout(() => {
+            callback(flags, {}, { errorsLoading: false })
+            ;(window as FlagsWindow).__flagsAnswered = true
+          })
+          return () => undefined
+        }
+        client = value
+      }
+    })
+  }, flags)
+
+const waitForFlags = (page: Page) =>
+  page.waitForFunction(() => (window as FlagsWindow).__flagsAnswered === true)
+
+/**
+ * Answer the Learn API's users/me, so the user menu renders right away instead
+ * of after the real request fails.
+ */
+const answerUserMe = (page: Page, loggedIn: boolean) =>
+  page.route(/\/api\/v0\/users\/me\//, route => {
+    const request = route.request().headers()
+    const headers = {
+      "access-control-allow-origin":      request.origin ?? "*",
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers":
+        request["access-control-request-headers"] ?? "*"
+    }
+    return route.request().method() === "OPTIONS" ?
+      route.fulfill({ status: 204, headers }) :
+      route.fulfill({
+        headers,
+        json: loggedIn ?
+          { id: 1, is_authenticated: true, profile: { name: "Test User" } } :
+          { is_authenticated: false }
+      })
+  })
+
+/**
+ * Whether the mobile header fits the screen: its last item, the MIT logo,
+ * ends inside it.
+ */
+const expectMobileHeaderToFit = async (page: Page, width: number) => {
+  const mitLogo = await page
+    .locator(".mit-learn-header-mobile .mit-logo-link")
+    .boundingBox()
+  expect(mitLogo!.x + mitLogo!.width).toBeLessThanOrEqual(width)
+}
 
 test.describe("MIT Learn Header", () => {
   test("Header is visible and contains MIT Learn logo", async ({
@@ -37,6 +107,89 @@ test.describe("MIT Learn Header", () => {
     await expect(searchButton).toBeVisible()
     // Check that href ends with /search (base URL may vary by environment)
     await expect(searchButton).toHaveAttribute("href", /\/search$/)
+  })
+
+  test.describe("Support link", () => {
+    // The offline bundle doesn't load PostHog, so the link never shows there.
+    test.beforeEach(({ siteAlias }) => {
+      test.skip(siteAlias !== "course-v3", "Online only")
+    })
+
+    test("is hidden while the support-page flag is off", async ({
+      page,
+      siteAlias
+    }) => {
+      await answerFlags(page, [])
+      const course = new CoursePage(page, siteAlias)
+      await course.goto("/")
+      await waitForFlags(page)
+
+      // One link each in the desktop and mobile header.
+      const supportLinks = page.locator(".mit-learn-support-button")
+      await expect(supportLinks).toHaveCount(2)
+      await expect(supportLinks.first()).toBeHidden()
+      await expect(supportLinks.last()).toBeHidden()
+    })
+
+    test("shows in the desktop header and links to /support when the support-page flag is on", async ({
+      page,
+      siteAlias
+    }) => {
+      await answerFlags(page, [SUPPORT_PAGE_FLAG])
+      const course = new CoursePage(page, siteAlias)
+      await course.goto("/")
+
+      const supportLink = page
+        .locator(".mit-learn-header-desktop")
+        .getByRole("link", { name: "Support open education" })
+      await expect(supportLink).toBeVisible()
+      await expect(supportLink).toHaveAttribute("href", /\/support$/)
+    })
+
+    // Phones and tablets get the mobile header.
+    for (const width of [375, 991]) {
+      test(`shows in the ${width}px header, which fits the screen, when the support-page flag is on`, async ({
+        page,
+        siteAlias
+      }) => {
+        await page.setViewportSize({ width, height: 812 })
+        await answerFlags(page, [SUPPORT_PAGE_FLAG])
+        await answerUserMe(page, false)
+        const course = new CoursePage(page, siteAlias)
+        await course.goto("/")
+
+        const header = page.locator(".mit-learn-header-mobile")
+        const supportLink = header.getByRole("link", {
+          name: "Support open education"
+        })
+        await expect(supportLink).toBeVisible()
+        await expect(supportLink).toHaveAttribute("href", /\/support$/)
+        // The user menu renders last and takes space in the row.
+        await expect(header.getByRole("link", { name: "Log in" })).toBeVisible()
+        await expectMobileHeaderToFit(page, width)
+      })
+    }
+
+    test("fits the 375px header when logged in and the support-page flag is on", async ({
+      page,
+      siteAlias
+    }) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await answerFlags(page, [SUPPORT_PAGE_FLAG])
+      await answerUserMe(page, true)
+      const course = new CoursePage(page, siteAlias)
+      await course.goto("/")
+
+      // Logged in, the user menu shows the avatar and a down arrow.
+      const header = page.locator(".mit-learn-header-mobile")
+      await expect(
+        header.getByRole("button", { name: "User Menu" })
+      ).toBeVisible()
+      await expect(
+        header.getByRole("link", { name: "Support open education" })
+      ).toBeVisible()
+      await expectMobileHeaderToFit(page, 375)
+    })
   })
 
   test("Menu button opens navigation drawer", async ({ page, siteAlias }) => {

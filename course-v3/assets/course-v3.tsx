@@ -3,6 +3,7 @@ import "promise-polyfill/src/polyfill.js"
 import "./css/course-v3.scss"
 import { initDivToggle } from "./js/div_toggle"
 import { initMITLearnHeader } from "./js/mit_learn_header"
+import { initSupportLink } from "./js/support_link"
 import { initDrawerMutualExclusion } from "./js/drawer_mutual_exclusion"
 import {
   initCourseInfoExpander,
@@ -45,6 +46,7 @@ $(function() {
   const posthogClient = initPostHog()
   window.posthog = posthogClient
   initMITLearnHeader()
+  initSupportLink(posthogClient)
   initDrawerMutualExclusion()
   initCourseDescriptionExpander(document)
   initCourseInfoExpander(document)

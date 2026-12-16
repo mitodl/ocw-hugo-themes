@@ -169,13 +169,17 @@ $mit-learn-font-weight-bold: 700;
   height: 40px;
 }
 
-// Search Button
+// Search and Support Buttons
+//
+// One 40px icon button in the Figma top nav. Its hover state only brightens
+// the icon, so the hover background stays in the mobile layout alone.
 
-.mit-learn-search-button {
+.mit-learn-search-button,
+.mit-learn-support-button {
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding: 8px 16px;
+  padding: 8px;
   gap: 10px;
   height: 40px;
   border-radius: 4px;
@@ -188,7 +192,10 @@ $mit-learn-font-weight-bold: 700;
 
   &:hover {
     color: $mit-learn-white;
-    background: rgba(255, 255, 255, 0.1);
+
+    @include media-breakpoint-down(md) {
+      background: rgba(255, 255, 255, 0.1);
+    }
 
     svg,
     .remixicon {
@@ -203,9 +210,15 @@ $mit-learn-font-weight-bold: 700;
     opacity: 0.5;
     fill: $mit-learn-white;
   }
+}
 
-  @include media-breakpoint-down(md) {
-    padding: 8px;
+// In the mobile header the support icon sits 20px from the search icon and
+// 20px from the user menu, counting the buttons' 8px padding.
+.mit-learn-header-mobile .mit-learn-support-button {
+  margin-left: 4px;
+
+  &:not([hidden]) + .mit-learn-user-menu-container {
+    margin-left: 12px;
   }
 }
 
@@ -243,6 +256,21 @@ $mit-learn-font-weight-bold: 700;
   width: 64px;
   height: 32px;
   fill: $mit-learn-white;
+}
+
+// The mobile header shows the MIT logo at 48x24 with no padding, as on
+// learn.mit.edu, which leaves room for the support button on phones.
+.mit-learn-header-mobile {
+  .mit-learn-official-logo {
+    padding: 0;
+    width: 48px;
+    height: 24px;
+  }
+
+  .mit-learn-official-logo-img {
+    width: 48px;
+    height: 24px;
+  }
 }
 
 // Desktop Layout
