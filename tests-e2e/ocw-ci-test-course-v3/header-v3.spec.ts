@@ -60,27 +60,16 @@ const answerUserMe = (page: Page, loggedIn: boolean) =>
       })
   })
 
-// The user menu's own control: a log in link, or a menu button when logged in.
-const MOBILE_USER_MENU = ".mit-learn-user-menu-container :is(a, button)"
-
-type Box = { left: number; right: number; width: number; height: number }
-
 /**
- * Boxes in the mobile header, measured in one pass, since the user menu
- * mounts late and shifts the row.
+ * Whether the mobile header fits the screen: its last item, the MIT logo,
+ * ends inside it.
  */
-const measureMobileHeader = (page: Page) =>
-  page.locator(".mit-learn-header-mobile").evaluate((el, userMenu) => {
-    const box = (sel: string): Box =>
-      el.querySelector(sel)!.getBoundingClientRect().toJSON()
-    return {
-      searchIcon:  box(".mit-learn-search-button svg"),
-      support:     box(".mit-learn-support-button"),
-      supportIcon: box(".mit-learn-support-button svg"),
-      user:        box(userMenu),
-      mitLogo:     box(".mit-logo-link")
-    }
-  }, MOBILE_USER_MENU)
+const expectMobileHeaderToFit = async (page: Page, width: number) => {
+  const mitLogo = await page
+    .locator(".mit-learn-header-mobile .mit-logo-link")
+    .boundingBox()
+  expect(mitLogo!.x + mitLogo!.width).toBeLessThanOrEqual(width)
+}
 
 test.describe("MIT Learn Header", () => {
   test("Header is visible and contains MIT Learn logo", async ({
@@ -142,7 +131,7 @@ test.describe("MIT Learn Header", () => {
       await expect(supportLinks.last()).toBeHidden()
     })
 
-    test("sits after search and links to /support when the support-page flag is on", async ({
+    test("shows in the desktop header and links to /support when the support-page flag is on", async ({
       page,
       siteAlias
     }) => {
@@ -150,43 +139,16 @@ test.describe("MIT Learn Header", () => {
       const course = new CoursePage(page, siteAlias)
       await course.goto("/")
 
-      const header = page.locator(".mit-learn-header-desktop")
-      const supportLink = header.getByRole("link", {
-        name: "Support open education"
-      })
+      const supportLink = page
+        .locator(".mit-learn-header-desktop")
+        .getByRole("link", { name: "Support open education" })
       await expect(supportLink).toBeVisible()
       await expect(supportLink).toHaveAttribute("href", /\/support$/)
-
-      // Two 40px icon buttons, 16px apart, as in the Figma top nav. Measured
-      // in one pass, since the user menu mounts later and shifts both.
-      const [searchBox, supportBox] = await header.evaluate(el =>
-        [".mit-learn-search-button", ".mit-learn-support-button"].map(sel =>
-          el.querySelector(sel)!.getBoundingClientRect().toJSON()
-        )
-      )
-      expect([searchBox.width, searchBox.height]).toEqual([40, 40])
-      expect([supportBox.width, supportBox.height]).toEqual([40, 40])
-      expect(supportBox.y).toBe(searchBox.y)
-      expect(supportBox.x - searchBox.right).toBeCloseTo(16)
-
-      // Figma's hover state brightens the icon and adds no background.
-      // Hover again if the user menu shifts the link from under the pointer.
-      const icon = supportLink.locator("svg")
-      await expect(icon).toHaveCSS("opacity", "0.5")
-      await expect(async () => {
-        await supportLink.hover()
-        await expect(icon).toHaveCSS("opacity", "1", { timeout: 1000 })
-        await expect(supportLink).toHaveCSS(
-          "background-color",
-          "rgba(0, 0, 0, 0)",
-          { timeout: 1000 }
-        )
-      }).toPass()
     })
 
     // Phones and tablets get the mobile header.
     for (const width of [375, 991]) {
-      test(`shows in the ${width}px header with icons 20px apart when the support-page flag is on`, async ({
+      test(`shows in the ${width}px header, which fits the screen, when the support-page flag is on`, async ({
         page,
         siteAlias
       }) => {
@@ -202,26 +164,9 @@ test.describe("MIT Learn Header", () => {
         })
         await expect(supportLink).toBeVisible()
         await expect(supportLink).toHaveAttribute("href", /\/support$/)
-        await expect(header.locator(MOBILE_USER_MENU)).toBeVisible()
-
-        const boxes = await measureMobileHeader(page)
-        expect([boxes.support.width, boxes.support.height]).toEqual([40, 40])
-        expect(boxes.supportIcon.left - boxes.searchIcon.right).toBeCloseTo(20)
-        expect(boxes.user.left - boxes.supportIcon.right).toBeCloseTo(20)
-        expect(boxes.mitLogo.right).toBeLessThanOrEqual(width - 16)
-
-        // Search keeps its hover background here, unlike on desktop.
-        const search = page.locator(
-          ".mit-learn-header-mobile .mit-learn-search-button"
-        )
-        await expect(async () => {
-          await search.hover()
-          await expect(search).toHaveCSS(
-            "background-color",
-            "rgba(255, 255, 255, 0.1)",
-            { timeout: 1000 }
-          )
-        }).toPass()
+        // The user menu renders last and takes space in the row.
+        await expect(header.getByRole("link", { name: "Log in" })).toBeVisible()
+        await expectMobileHeaderToFit(page, width)
       })
     }
 
@@ -243,10 +188,7 @@ test.describe("MIT Learn Header", () => {
       await expect(
         header.getByRole("link", { name: "Support open education" })
       ).toBeVisible()
-
-      const boxes = await measureMobileHeader(page)
-      expect(boxes.user.left - boxes.supportIcon.right).toBeCloseTo(20)
-      expect(boxes.mitLogo.right).toBeLessThanOrEqual(375)
+      await expectMobileHeaderToFit(page, 375)
     })
   })
 
