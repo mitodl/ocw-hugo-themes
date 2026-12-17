@@ -16,9 +16,9 @@
   {{ $sortable := slice }}
   {{ range $local }}
     {{/* Up to six digits, as a number or a string; anything else counts as no order. */}}
-    {{ $order := 999999 }}
+    {{ $order := 1000000 }}
     {{ if isset .Params "order" }}
-      {{ $raw := strings.TrimSpace (string .Params.order) }}
+      {{ $raw := strings.TrimSpace (printf "%v" .Params.order) }}
       {{ if findRE `^[0-9]{1,6}$` $raw }}
         {{ $order = int (strings.TrimLeft "0" $raw | default "0") }}
       {{ end }}

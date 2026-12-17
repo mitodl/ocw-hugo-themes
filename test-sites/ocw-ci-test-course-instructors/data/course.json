@@ -57,5 +57,12 @@
     "Exam Solutions"
   ],
   "site_uid": "554fc3fa-2f4b-4a94-87f4-19e51ae36920",
-  "site_url_path": "courses/ocw-ci-test-course-instructors"
+  "site_url_path": "courses/ocw-ci-test-course-instructors",
+  "instructors": {
+    "content": [
+      "588e4e64-823f-4e8e-a29e-0e695e2297ae",
+      "3caa0884-4fdd-4f3c-ba39-67a64c27d877"
+    ],
+    "website": "ocw-www"
+  }
 }

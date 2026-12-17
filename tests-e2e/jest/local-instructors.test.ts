@@ -59,6 +59,7 @@ describe("Course with instructors as its own content", () => {
         "Ten Padded",
         "Also Unordered",
         "Bad Order",
+        "List Order",
         "No Order"
       ])
       expect(data.instructors[1]).toMatchObject({
