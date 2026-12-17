@@ -11,10 +11,9 @@
 {{- $courseImageUrl = "" -}}
 {{- $courseImageMetadata = merge $courseImageMetadata (dict "file" "") -}}
 {{- end -}}
-{{- $instructors := slice -}}
-{{- with $courseData.instructors -}}
-{{- $instructors = partial "get_instructors.html" .content -}}
-{{- end -}}
+{{- $instructorIds := slice -}}
+{{- with $courseData.instructors -}}{{- with .content -}}{{- $instructorIds = . -}}{{- end -}}{{- end -}}
+{{- $instructors := partial "get_instructors.html" $instructorIds -}}
 {{- $computed := dict "course_description_html" ($courseData.course_description | default "" | $.RenderString) "image_src" $courseImageUrl "course_image_metadata" $courseImageMetadata "instructors" $instructors -}}
 {{- /* Studio writes site_url_path as courses/<slug>; v3 serves the course at courses/o/<slug>. */ -}}
 {{- with $courseData.site_url_path -}}

@@ -1,17 +1,56 @@
+{{- /*
+  Returns a course's instructors.
+
+  A course that holds its instructors as content (content/instructors/*.md)
+  gets them from its own pages, ordered by each one's `order` value, and makes
+  no network call. A course that has not been migrated passes the list of
+  instructor UUIDs from its metadata, and each is fetched from the static API
+  as before.
+*/ -}}
 {{ $instructors := slice }}
-{{ range . }}
-  {{ $staticApiBaseUrl := getenv "STATIC_API_BASE_URL" }}
-  {{ $url := (print (strings.TrimSuffix "/" $staticApiBaseUrl) "/instructors/" . "/index.json") }}
-  {{ with try (resources.GetRemote $url) }}
-    {{ with .Err }}
-      {{ errorf "Failed to fetch instructors from %v with error %v" $url . }}
-    {{ else with .Value }}
-      {{ $data := (. | unmarshal).data }}
-      {{ $searchUrl := partial "get_search_url.html" (dict "key" "instructors" "value" (title $data.title)) }}
-      {{ $instructor := merge $data (dict "url" $searchUrl) }}
-      {{ $instructors = $instructors | append $instructor }}
-    {{ else }}
-      {{ errorf "Failed to fetch instructors from %v" $url }}
+{{ $local := slice }}
+{{ with site.GetPage "/instructors" }}
+  {{ $local = .RegularPages }}
+{{ end }}
+{{ if $local }}
+  {{ $sortable := slice }}
+  {{ range $local }}
+    {{ $order := 999999 }}
+    {{ with .Params.order }}
+      {{ if findRE `^\s*[0-9]+\s*$` (string .) }}
+        {{ $order = int (strings.TrimSpace (string .)) }}
+      {{ end }}
+    {{ end }}
+    {{ $searchUrl := partial "get_search_url.html" (dict "key" "instructors" "value" (title .Title)) }}
+    {{ $instructor := dict
+      "title" .Title
+      "first_name" .Params.first_name
+      "last_name" .Params.last_name
+      "middle_initial" .Params.middle_initial
+      "salutation" .Params.salutation
+      "uid" .Params.uid
+      "url" $searchUrl
+    }}
+    {{ $sortable = $sortable | append (dict "key" (printf "%09d %s" $order (lower .Title)) "instructor" $instructor) }}
+  {{ end }}
+  {{ range sort $sortable "key" "asc" }}
+    {{ $instructors = $instructors | append .instructor }}
+  {{ end }}
+{{ else }}
+  {{ range . }}
+    {{ $staticApiBaseUrl := getenv "STATIC_API_BASE_URL" }}
+    {{ $url := (print (strings.TrimSuffix "/" $staticApiBaseUrl) "/instructors/" . "/index.json") }}
+    {{ with try (resources.GetRemote $url) }}
+      {{ with .Err }}
+        {{ errorf "Failed to fetch instructors from %v with error %v" $url . }}
+      {{ else with .Value }}
+        {{ $data := (. | unmarshal).data }}
+        {{ $searchUrl := partial "get_search_url.html" (dict "key" "instructors" "value" (title $data.title)) }}
+        {{ $instructor := merge $data (dict "url" $searchUrl) }}
+        {{ $instructors = $instructors | append $instructor }}
+      {{ else }}
+        {{ errorf "Failed to fetch instructors from %v" $url }}
+      {{ end }}
     {{ end }}
   {{ end }}
 {{ end }}
