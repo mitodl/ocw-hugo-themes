@@ -33,7 +33,7 @@ test.describe("Course v3 SEO", () => {
       "content",
       "OCW CI Test Course"
     )
-    await expect(metaTwitterSite).toHaveCount(0)
+    await expect(metaTwitterSite).toHaveAttribute("content", "@mitocw")
     await expect(metaTwitterImage).toHaveAttribute("content", courseImageUrl)
     await expect(metaTwitterCard).toHaveAttribute(
       "content",
@@ -44,10 +44,7 @@ test.describe("Course v3 SEO", () => {
       SITE_NAME
     )
     await expect(page).toHaveTitle(/ \| MIT Learn$/)
-    await expect(page.locator('meta[name="keywords"]')).not.toHaveAttribute(
-      "content",
-      /OCW|opencourseware/i
-    )
+    await expect(page.locator('meta[name="keywords"]')).toHaveCount(0)
   })
 
   test("Course v3 homepage description renders shortcodes as text", async ({
