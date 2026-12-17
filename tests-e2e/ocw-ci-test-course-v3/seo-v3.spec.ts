@@ -24,7 +24,6 @@ test.describe("Course v3 SEO", () => {
 
     const metaShareImage = page.locator('meta[property="og:image"]')
     const metaShareImageAlt = page.locator('meta[property="og:image:alt"]')
-    const metaTwitterSite = page.locator('meta[name="twitter:site"]')
     const metaTwitterImage = page.locator('meta[name="twitter:image:src"]')
     const metaTwitterCard = page.locator('meta[name="twitter:card"]')
 
@@ -33,7 +32,6 @@ test.describe("Course v3 SEO", () => {
       "content",
       "OCW CI Test Course"
     )
-    await expect(metaTwitterSite).toHaveAttribute("content", "@mitocw")
     await expect(metaTwitterImage).toHaveAttribute("content", courseImageUrl)
     await expect(metaTwitterCard).toHaveAttribute(
       "content",
@@ -44,7 +42,22 @@ test.describe("Course v3 SEO", () => {
       SITE_NAME
     )
     await expect(page).toHaveTitle(/ \| MIT Learn$/)
-    await expect(page.locator('meta[name="keywords"]')).toHaveCount(0)
+  })
+
+  test("Course v3 pages name the OCW X account and have no keywords", async ({
+    page,
+    siteAlias
+  }) => {
+    const course = new CoursePage(page, siteAlias)
+
+    for (const route of ["/", "pages/syllabus/"]) {
+      await course.goto(route, { waitUntil: "domcontentloaded" })
+      await expect(page.locator('meta[name="twitter:site"]')).toHaveAttribute(
+        "content",
+        "@mitocw"
+      )
+      await expect(page.locator('meta[name="keywords"]')).toHaveCount(0)
+    }
   })
 
   test("Course v3 homepage description renders shortcodes as text", async ({
