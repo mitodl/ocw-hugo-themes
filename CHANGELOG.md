@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026.12.15.1] - 2026-12-15
+
+### Changes
+
+- **fix: render shortcodes and markdown in meta descriptions** (#1941) by 71461724+umar8hassan@users.noreply.github.com
+- **fix: pass the search API URL to the preview webpack build** (#1938) by 71461724+umar8hassan@users.noreply.github.com
+- **Remove internet connection warning from offline course videos** (#1935) by 1553279+pt2302@users.noreply.github.com
+- **Fix resource thumbnail links in v2 course downloads** (#1936) by 1553279+pt2302@users.noreply.github.com
+
 ## [2026.12.8.1] - 2026-12-08
 
 ### Changes
