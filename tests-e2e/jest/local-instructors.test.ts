@@ -46,25 +46,29 @@ describe("Course with instructors as its own content", () => {
       const data = JSON.parse(
         fs.readFileSync(path.join(dest, "data.json"), "utf-8")
       )
-      // Ordered by `order`; those without one come last, by title.
+      // Ordered by `order`, given as a number or a string. Those with none,
+      // or with a value that is not a whole number, come last, by title.
       expect(
         data.instructors.map(
           (instructor: { title: string }) => instructor.title
         )
       ).toEqual([
+        "Zero First",
         "Dr. Lead Person",
         "Prof. Zed Alpha",
+        "Ten Padded",
         "Also Unordered",
+        "Bad Order",
         "No Order"
       ])
-      expect(data.instructors[0]).toMatchObject({
+      expect(data.instructors[1]).toMatchObject({
         first_name:     "Lead",
         last_name:      "Person",
         middle_initial: "Q.",
         salutation:     "Dr.",
         uid:            "11111111-aaaa-4aaa-8aaa-000000000002"
       })
-      expect(data.instructors[0].url).toMatch(/Lead/)
+      expect(data.instructors[1].url).toMatch(/Lead/)
 
       const home = fs.readFileSync(path.join(dest, "index.html"), "utf-8")
       expect(home.indexOf("Dr. Lead Person")).toBeGreaterThan(-1)

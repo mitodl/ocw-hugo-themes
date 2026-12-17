@@ -15,10 +15,12 @@
 {{ if $local }}
   {{ $sortable := slice }}
   {{ range $local }}
+    {{/* Up to six digits, as a number or a string; anything else counts as no order. */}}
     {{ $order := 999999 }}
-    {{ with .Params.order }}
-      {{ if findRE `^\s*[0-9]+\s*$` (string .) }}
-        {{ $order = int (strings.TrimSpace (string .)) }}
+    {{ if isset .Params "order" }}
+      {{ $raw := strings.TrimSpace (string .Params.order) }}
+      {{ if findRE `^[0-9]{1,6}$` $raw }}
+        {{ $order = int (strings.TrimLeft "0" $raw | default "0") }}
       {{ end }}
     {{ end }}
     {{ $searchUrl := partial "get_search_url.html" (dict "key" "instructors" "value" (title .Title)) }}
