@@ -15,9 +15,11 @@ $isDesktopCourseDrawer := .isDesktopCourseDrawer | default false }}
   <div class="{{ if $inPanel }}px-3 mt-4{{ end }}">
     <div class="row">
       <div class="col-12 {{ if not $inPanel }}col-sm-6{{ end }}">
-        {{ with $courseData.instructors.content }}
+        {{ $instructorIds := slice }}
+        {{ with $courseData.instructors }}{{ with .content }}{{ $instructorIds = . }}{{ end }}{{ end }}
+        {{ with partial "get_instructors.html" $instructorIds }}
         <div class="">
-          {{ $instructors := partial "get_instructors.html" . }}
+          {{ $instructors := . }}
           {{- if $isLearn -}}
             {{- $learnInstructors := slice -}}
             {{- range $instructors -}}
