@@ -14,16 +14,21 @@ interface Props {
   onUpdateFacets: React.ChangeEventHandler<HTMLInputElement>
   clearAllFilters: () => void
   toggleFacet: (name: string, value: string, isEnabled: boolean) => void
+  /** The values each facet accepts; others are dropped. Defaults to FACET_OPTIONS. */
+  facetValueOptions?: Facets
 }
 
-const sanitizeActiveFacets = (activeFacets: Facets): void => {
+const sanitizeActiveFacets = (
+  activeFacets: Facets,
+  facetValueOptions: Facets
+): void => {
   if (activeFacets) {
     Object.entries(activeFacets).forEach(([facet, values]) => {
-      if (Object.keys(FACET_OPTIONS).indexOf(facet) > -1) {
+      if (Object.keys(facetValueOptions).indexOf(facet) > -1) {
         // @ts-expect-error TODO facet is a key of activeFacets
         activeFacets[facet] = values.filter(
-          // @ts-expect-error TODO we checked that facet is also a key of FACET_OPTIONS
-          facetValue => FACET_OPTIONS[facet].indexOf(facetValue) > -1
+          // @ts-expect-error TODO we checked that facet is also a key of facetValueOptions
+          facetValue => facetValueOptions[facet].indexOf(facetValue) > -1
         )
       }
     })
@@ -38,10 +43,11 @@ const FacetDisplay = React.memo(
       activeFacets,
       onUpdateFacets,
       clearAllFilters,
-      toggleFacet
+      toggleFacet,
+      facetValueOptions = FACET_OPTIONS
     } = props
 
-    sanitizeActiveFacets(activeFacets)
+    sanitizeActiveFacets(activeFacets, facetValueOptions)
 
     return (
       <React.Fragment>

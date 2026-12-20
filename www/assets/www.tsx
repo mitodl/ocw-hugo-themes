@@ -12,6 +12,7 @@ import CourseList from "./js/components/CourseList"
 import { setupEmailSignupForm } from "./js/mailchimp"
 import { initNotifications } from "./js/notification"
 import { initSubNav } from "./js/subnav"
+import { shouldUseLearnSearch } from "./js/lib/learn_search_flag"
 import ResourceCollection from "./js/components/ResourceCollection"
 import posthog from "posthog-js"
 import {
@@ -64,7 +65,9 @@ $(function() {
   const searchPageEl = document.querySelector("#search-page")
   if (searchPageEl) {
     const root = createRoot(searchPageEl)
-    root.render(<SearchPage history={history} />)
+    shouldUseLearnSearch(window.posthog).then(learnSearch => {
+      root.render(<SearchPage history={history} learnSearch={learnSearch} />)
+    })
   }
 
   const courseCollectionEls = document.querySelectorAll(

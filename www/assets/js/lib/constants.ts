@@ -131,7 +131,7 @@ const RESOURCE_TYPES = [
 ]
 
 /**
- * MIT Learn's topics, which the search filters and counts by. Taken from the
+ * MIT Learn's topics, which the Learn search filters and counts by. Taken from the
  * Learn API's /api/v1/topics/ in November 2026; add any topics Learn adds.
  */
 export const LEARN_TOPICS = [
@@ -249,9 +249,6 @@ export const LEARN_TOPICS = [
 
 export const FACET_OPTIONS: Facets = {
   topics: [
-    ...LEARN_TOPICS,
-    // OCW's own topics. Search no longer counts these, but links from course
-    // pages and older bookmarks still use them, so they keep working as filters.
     "Academic Writing",
     "Accounting",
     "Aerodynamics",
@@ -595,6 +592,16 @@ export const FACET_OPTIONS: Facets = {
   level:               ["Undergraduate", "Graduate", "Non-Credit", "High School"],
   course_feature_tags: RESOURCE_TYPES,
   resource_type:       RESOURCE_TYPES
+}
+
+/**
+ * FACET_OPTIONS for the Learn search, which filters by Learn's topics. OCW's
+ * own topics stay valid filters, because links from course pages and older
+ * bookmarks still use them.
+ */
+export const LEARN_FACET_OPTIONS: Facets = {
+  ...FACET_OPTIONS,
+  topics: [...LEARN_TOPICS, ...(FACET_OPTIONS.topics ?? [])]
 }
 
 /**
