@@ -11,10 +11,14 @@
     display: contents;
   }
 
-  /* Hide the inactive copy. !important because some hidden elements carry
-     their own display rule, e.g. the header's .search-icon { display: flex }. */
+  /* Hide the inactive copies: <html data-search> names the active one, and
+     the "ocw" copy shows without it. !important because some hidden elements
+     carry their own display rule, e.g. the header's
+     .search-icon { display: flex }. */
   html:not([data-search="learn"]) [data-search-variant="learn"],
-  html[data-search="learn"] [data-search-variant="ocw"] {
+  html:not([data-search="learn-topics"]) [data-search-variant="learn-topics"],
+  html[data-search="learn"] [data-search-variant="ocw"],
+  html[data-search="learn-topics"] [data-search-variant="ocw"] {
     display: none !important;
   }
 

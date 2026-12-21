@@ -1,5 +1,5 @@
-{{- /* Search URL for one copy of a search-linked block: today's OCW search, or
-       MIT Learn search for the "learn" copy. Takes (dict "searchVariant" …
+{{- /* Search URL for one copy of a search-linked block: MIT Learn search for
+       the "learn" copy, and OCW search for the others. Takes (dict "searchVariant" …
        "key" … "value" …). This is an if/else rather than cond, because cond
        evaluates both branches, and the Learn one reads an environment variable
        that offline builds don't allowlist. */ -}}
