@@ -1,11 +1,9 @@
 import type { PostHog } from "posthog-js"
-import { LEARN_SEARCH_FLAG as WWW_LEARN_SEARCH_FLAG } from "../../../www/assets/js/lib/learn_search_flag"
 import {
   LEARN_SEARCH_FLAG,
   LEARN_SEARCH_PENDING_ATTRIBUTE,
-  applySearchVariant,
-  initLearnSearch,
-  searchVariantFor
+  applyLearnSearch,
+  initLearnSearch
 } from "./learn_search"
 
 type FeatureFlagsCallback = Parameters<PostHog["onFeatureFlags"]>[0]
@@ -25,8 +23,6 @@ const makePostHog = () => {
 
 const learnShown = () =>
   document.documentElement.getAttribute("data-search") === "learn"
-const shownCopy = () =>
-  document.documentElement.getAttribute("data-search") ?? "ocw"
 
 describe("learn_search", () => {
   afterEach(() => {
@@ -34,26 +30,12 @@ describe("learn_search", () => {
     document.documentElement.removeAttribute(LEARN_SEARCH_PENDING_ATTRIBUTE)
   })
 
-  test("applySearchVariant switches between the copies", () => {
-    applySearchVariant("learn")
-    expect(shownCopy()).toBe("learn")
+  test("applyLearnSearch switches between the Learn and OCW copies", () => {
+    applyLearnSearch(true)
+    expect(learnShown()).toBe(true)
 
-    applySearchVariant("learn-topics")
-    expect(shownCopy()).toBe("learn-topics")
-
-    applySearchVariant("ocw")
-    expect(document.documentElement.hasAttribute("data-search")).toBe(false)
-  })
-
-  test.each([
-    { flags: [], expected: "ocw" },
-    { flags: [LEARN_SEARCH_FLAG], expected: "learn" },
-    { flags: [WWW_LEARN_SEARCH_FLAG], expected: "learn-topics" },
-    // The Learn search links win.
-    { flags: [WWW_LEARN_SEARCH_FLAG, LEARN_SEARCH_FLAG], expected: "learn" },
-    { flags: ["some-other-flag"], expected: "ocw" }
-  ])("searchVariantFor($flags) is $expected", ({ flags, expected }) => {
-    expect(searchVariantFor(flags)).toBe(expected)
+    applyLearnSearch(false)
+    expect(learnShown()).toBe(false)
   })
 
   // The inline script in extrahead.html sets this before first paint.
@@ -61,19 +43,10 @@ describe("learn_search", () => {
     document.documentElement.setAttribute(LEARN_SEARCH_PENDING_ATTRIBUTE, "")
 
   test.each([
-    {
-      name:     "the Learn search flag",
-      flags:    [LEARN_SEARCH_FLAG],
-      expected: "learn"
-    },
-    {
-      name:     "the www search flag",
-      flags:    [WWW_LEARN_SEARCH_FLAG],
-      expected: "learn-topics"
-    },
-    { name: "no flags", flags: [], expected: "ocw" }
+    { name: "on", flags: [LEARN_SEARCH_FLAG], expected: true },
+    { name: "off", flags: [], expected: false }
   ])(
-    "initLearnSearch shows the $expected copy for $name",
+    "initLearnSearch follows the flag when it's $name",
     ({ flags, expected }) => {
       startPending()
       const { posthog, sendFlags } = makePostHog()
@@ -81,7 +54,7 @@ describe("learn_search", () => {
 
       sendFlags(flags)
 
-      expect(shownCopy()).toBe(expected)
+      expect(learnShown()).toBe(expected)
     }
   )
 

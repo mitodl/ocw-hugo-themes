@@ -1,11 +1,10 @@
 {{ $index := .index }}
 {{ $device := .device | default "desktop" }}
 {{- $searchVariant := .searchVariant | default "ocw" -}}
-{{- /* Every copy but "ocw" lists Learn's topics; see search_variants.html. */ -}}
-{{- $learnTopics := ne $searchVariant "ocw" -}}
-{{- /* Those copies' collapse IDs get a suffix: Bootstrap toggles every element
-       matching data-target, so shared IDs would toggle every copy. */ -}}
-{{- $idDevice := cond $learnTopics (print $device "_" $searchVariant) $device -}}
+{{- $isLearn := eq $searchVariant "learn" -}}
+{{- /* The MIT Learn copy's collapse IDs get a suffix: Bootstrap toggles every
+       element matching data-target, so shared IDs would toggle both copies. */ -}}
+{{- $idDevice := cond $isLearn (print $device "_learn") $device -}}
 {{ $context := .context }}
 {{ $subtopics := slice }}
 {{ $topicTitle := title .topic }}
@@ -28,7 +27,7 @@
   </button>
   {{ end }}
   <span class="topic-text-wrapper">
-    {{ $topicUrl := partial "get_variant_search_url.html" (dict "searchVariant" $searchVariant "key" "topic" "value" (cond $learnTopics .topic $topicTitle)) }}
+    {{ $topicUrl := partial "get_variant_search_url.html" (dict "searchVariant" $searchVariant "key" "topic" "value" (cond $isLearn .topic $topicTitle)) }}
     {{- partial "link.html" (dict "href" $topicUrl "class" "text-black course-info-topic" "text" $topicTitle "stripLinkOffline" true) -}}
   </span>
 </div>
@@ -57,15 +56,14 @@
       {{ end }}
       <span class="topic-text-wrapper">
         {{ $subTopicTitle := title $subtopic }}
-        {{ $subTopicUrl := partial "get_variant_search_url.html" (dict "searchVariant" $searchVariant "key" "topic" "value" (cond $learnTopics $subtopic $subTopicTitle)) }}
+        {{ $subTopicUrl := partial "get_variant_search_url.html" (dict "searchVariant" $searchVariant "key" "topic" "value" (cond $isLearn $subtopic $subTopicTitle)) }}
         {{- partial "link.html" (dict "href" $subTopicUrl "class" "text-black course-info-topic" "text" $subTopicTitle "stripLinkOffline" true) -}}
       </span>
     </div>
-    {{- /* mit_learn_topics are two levels deep, so copies with Learn's topics
-           skip the empty specialties list v2 renders under every leaf
-           subtopic. Nested lists have no margin, so this changes nothing
-           visually. */ -}}
-    {{- if or (not $learnTopics) (gt (len ($specialities | default slice)) 0) }}
+    {{- /* mit_learn_topics are two levels deep, so the Learn copy skips the empty
+           specialties list v2 renders under every leaf subtopic. Nested lists
+           have no margin, so this changes nothing visually. */ -}}
+    {{- if or (not $isLearn) (gt (len ($specialities | default slice)) 0) }}
     <ul
       class="collapse{{if eq $index 0 }} show{{ end }} list-unstyled"
       id="speciality-container_{{ $idDevice }}_{{ $index }}_{{ $subtopicIndex }}"

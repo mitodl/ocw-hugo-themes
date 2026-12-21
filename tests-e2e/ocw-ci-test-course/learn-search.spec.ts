@@ -1,19 +1,14 @@
 import { Locator, Page } from "@playwright/test"
 import { test, expect } from "../util/fixtures"
 import { CoursePage, COURSE_V3_CANONICAL_DOMAIN } from "../util"
-import {
-  LEARN_SEARCH_FLAG,
-  SearchVariant
-} from "../../course-v2/assets/js/learn_search"
-import { LEARN_SEARCH_FLAG as WWW_LEARN_SEARCH_FLAG } from "../../www/assets/js/lib/learn_search_flag"
+import { LEARN_SEARCH_FLAG } from "../../course-v2/assets/js/learn_search"
 
 /**
- * Course v2 renders each search-linked block three times (see
- * course-v2/layouts/partials/search_variants.html): an OCW copy, an MIT Learn
- * copy, and a "learn-topics" copy with OCW search links and Learn's topics.
- * CSS shows the OCW copy unless <html data-search> names another, which the
- * ocw-course-v2-learn-search and ocw-www-search-learn-api PostHog flags
- * control. Offline packages only get the OCW copy.
+ * Course v2 renders each search-linked block twice: an OCW copy and an MIT
+ * Learn copy (see course-v2/layouts/partials/search_variant_copies.html). CSS
+ * shows the OCW copy unless <html data-search="learn"> is set, which the
+ * ocw-course-v2-learn-search PostHog flag controls. Offline packages only get
+ * the OCW copy.
  */
 
 const learnSearchUrl = (query: string) =>
@@ -24,33 +19,22 @@ const hrefsOf = (links: Locator) =>
     elements.map(element => element.getAttribute("href") ?? "")
   )
 
-/** Show a copy other than OCW's, as the flags do. */
-const showCopy = (page: Page, variant: SearchVariant) =>
-  page.evaluate(
-    variant => document.documentElement.setAttribute("data-search", variant),
-    variant
+/** Show the Learn copy, as the flag does. */
+const showLearnCopy = (page: Page) =>
+  page.evaluate(() =>
+    document.documentElement.setAttribute("data-search", "learn")
   )
-const showLearnCopy = (page: Page) => showCopy(page, "learn")
 
-const homeCopy = (page: Page, variant: SearchVariant) =>
+const homeCopy = (page: Page, variant: "ocw" | "learn") =>
   page.locator(`.course-detail-section > [data-search-variant="${variant}"]`)
 
-const drawerCopy = (page: Page, variant: SearchVariant) =>
+const drawerCopy = (page: Page, variant: "ocw" | "learn") =>
   page.locator(`#desktop-course-drawer > [data-search-variant="${variant}"]`)
 
-const drawerTopicsCopy = (page: Page, variant: SearchVariant) =>
+const drawerTopicsCopy = (page: Page, variant: "ocw" | "learn") =>
   page.locator(
     `#desktop-course-drawer .px-3 > [data-search-variant="${variant}"]`
   )
-
-/** Split an OCW search link into its path and its parsed query. */
-const ocwLink = (href: string | null) => {
-  const url = new URL(href ?? "", "https://ocw.example/")
-  return {
-    path:   url.pathname,
-    params: Object.fromEntries(url.searchParams)
-  }
-}
 
 /** Split a Learn link into its search page and its parsed query. */
 const learnLink = (href: string | null) => {
@@ -200,7 +184,6 @@ test.describe("Learn copy of the course info", () => {
 
     await expect(homeCopy(page, "ocw")).toBeVisible()
     await expect(homeCopy(page, "learn")).toBeHidden()
-    await expect(homeCopy(page, "learn-topics")).toBeHidden()
   })
 
   test("data-search=learn on <html> shows the Learn copy instead", async ({
@@ -245,20 +228,14 @@ test.describe("Learn copy of the topics", () => {
     const links = await topicLinksOf(homeCopy(page, "learn"))
     expect(links.map(link => link.text)).toEqual(LEARN_TOPICS)
   })
-})
 
-/** Tests for both copies that list Learn's topics. */
-const LEARN_TOPICS_COPIES: SearchVariant[] = ["learn", "learn-topics"]
-
-for (const variant of LEARN_TOPICS_COPIES) {
-  test(`a Learn topic toggle in the ${variant} copy targets a unique ID and expands its list`, async ({
+  test("a Learn topic toggle targets a unique ID and expands the Learn list", async ({
     page,
     siteAlias
   }) => {
-    test.skip(siteAlias !== "course", "Online only")
     const course = new CoursePage(page, siteAlias)
     await course.goto("/pages/section-1")
-    await showCopy(page, variant)
+    await showLearnCopy(page)
 
     const drawer = page.locator("#desktop-course-drawer")
     const toggle = drawer.getByRole("button", {
@@ -268,7 +245,7 @@ for (const variant of LEARN_TOPICS_COPIES) {
     await expect(toggle).toHaveAttribute("aria-expanded", "false")
     await expect(subtopic).toBeHidden()
 
-    // A shared ID would make Bootstrap toggle the hidden lists as well.
+    // A shared ID would make Bootstrap toggle the hidden OCW list as well.
     const target = await toggle.getAttribute("aria-controls")
     await expect(page.locator(`[id="${target}"]`)).toHaveCount(1)
 
@@ -290,19 +267,18 @@ for (const variant of LEARN_TOPICS_COPIES) {
     }
   ]
   for (const layout of layouts) {
-    test(`the ${variant} copy's topics look like the OCW topics (${layout.name})`, async ({
+    test(`the Learn topics look like the OCW topics (${layout.name})`, async ({
       page,
       siteAlias
     }) => {
-      test.skip(siteAlias !== "course", "Online only")
       await page.setViewportSize({ width: 1280, height: 900 })
       const course = new CoursePage(page, siteAlias)
       await course.goto(layout.route)
 
       const ocw = await topicsStyles(layout.copy(page, "ocw"))
 
-      await showCopy(page, variant)
-      const learnCopy = layout.copy(page, variant)
+      await showLearnCopy(page)
+      const learnCopy = layout.copy(page, "learn")
       // Only the second Learn topic has subtopics, and it starts collapsed.
       await learnCopy
         .getByRole("button", { name: "Business & Management subtopics" })
@@ -313,83 +289,6 @@ for (const variant of LEARN_TOPICS_COPIES) {
       expect(learn).toEqual(ocw)
     })
   }
-}
-
-test.describe("Learn-topics copy", () => {
-  test.beforeEach(({ siteAlias }) => {
-    test.skip(siteAlias !== "course", "Online only")
-  })
-
-  test("drawer copy links instructors, departments and level to OCW search, like the OCW copy", async ({
-    page,
-    siteAlias
-  }) => {
-    const course = new CoursePage(page, siteAlias)
-    await course.goto("/pages/section-1", { waitUntil: "domcontentloaded" })
-
-    const ocwHrefs = await hrefsOf(drawerCopy(page, "ocw").locator("a[href]"))
-    expect(ocwHrefs.length).toBeGreaterThan(0)
-    expect(
-      await hrefsOf(drawerCopy(page, "learn-topics").locator("a[href]"))
-    ).toEqual(ocwHrefs)
-  })
-
-  test("drawer copy lists mit_learn_topics, linked to OCW search", async ({
-    page,
-    siteAlias
-  }) => {
-    const course = new CoursePage(page, siteAlias)
-    await course.goto("/pages/section-1", { waitUntil: "domcontentloaded" })
-
-    const links = await topicLinksOf(drawerTopicsCopy(page, "learn-topics"))
-    expect(links.map(link => link.text)).toEqual(LEARN_TOPICS)
-    expect(links.map(link => ocwLink(link.href))).toEqual(
-      LEARN_TOPICS.map(topic => ({ path: "/search/", params: { t: topic } }))
-    )
-  })
-
-  test("home page copy lists mit_learn_topics, linked to OCW search", async ({
-    page,
-    siteAlias
-  }) => {
-    const course = new CoursePage(page, siteAlias)
-    await course.goto("", { waitUntil: "domcontentloaded" })
-
-    const copy = homeCopy(page, "learn-topics")
-    const links = await topicLinksOf(copy)
-    expect(links.map(link => link.text)).toEqual(LEARN_TOPICS)
-    expect(links.map(link => ocwLink(link.href).path)).toEqual(
-      LEARN_TOPICS.map(() => "/search/")
-    )
-    // The rest of the course info links to OCW search, as the OCW copy does.
-    expect(
-      await hrefsOf(
-        copy.locator("a.course-info-instructor, a.course-info-department")
-      )
-    ).toEqual(
-      await hrefsOf(
-        homeCopy(page, "ocw").locator(
-          "a.course-info-instructor, a.course-info-department"
-        )
-      )
-    )
-  })
-
-  test("data-search=learn-topics on <html> shows it instead of the other copies", async ({
-    page,
-    siteAlias
-  }) => {
-    const course = new CoursePage(page, siteAlias)
-    await course.goto("/pages/section-1")
-    await showCopy(page, "learn-topics")
-
-    await expect(drawerCopy(page, "learn-topics")).toBeVisible()
-    await expect(drawerTopicsCopy(page, "learn-topics")).toBeVisible()
-    for (const hidden of ["ocw", "learn"] as const) {
-      await expect(drawerCopy(page, hidden)).toBeHidden()
-      await expect(drawerTopicsCopy(page, hidden)).toBeHidden()
-    }
-  })
 })
 
 /**
@@ -425,7 +324,6 @@ test.describe("Learn copy with an older course_v2.css", () => {
 
     await expect(homeCopy(page, "ocw")).toBeVisible()
     await expect(homeCopy(page, "learn")).toBeHidden()
-    await expect(homeCopy(page, "learn-topics")).toBeHidden()
     expect(await shownSearchLinks(page.locator("#desktop-header"))).toEqual([
       "/search/"
     ])
@@ -437,22 +335,22 @@ test.describe("Learn copy of the header search icon", () => {
     test.skip(siteAlias !== "course", "Online only")
   })
 
-  const modes: { copy: SearchVariant; href: string }[] = [
-    { copy: "ocw", href: "/search/" },
+  const modes = [
+    { name: "OCW", learn: false, href: "/search/" },
     {
-      copy: "learn",
-      href: `https://${COURSE_V3_CANONICAL_DOMAIN}/search/?offered_by=ocw`
-    },
-    { copy: "learn-topics", href: "/search/" }
+      name:  "Learn",
+      learn: true,
+      href:  `https://${COURSE_V3_CANONICAL_DOMAIN}/search/?offered_by=ocw`
+    }
   ]
   for (const mode of modes) {
-    test(`with the ${mode.copy} copy each header shows one search icon, linked to ${mode.href}`, async ({
+    test(`in ${mode.name} mode each header shows one search icon, linked to ${mode.name} search`, async ({
       page,
       siteAlias
     }) => {
       const course = new CoursePage(page, siteAlias)
       await course.goto("")
-      if (mode.copy !== "ocw") await showCopy(page, mode.copy)
+      if (mode.learn) await showLearnCopy(page)
 
       expect(await shownSearchLinks(page.locator("#desktop-header"))).toEqual([
         mode.href
@@ -464,76 +362,59 @@ test.describe("Learn copy of the header search icon", () => {
   }
 })
 
-test.describe("The ocw-course-v2-learn-search and ocw-www-search-learn-api flags", () => {
+test.describe("The ocw-course-v2-learn-search flag", () => {
   test.beforeEach(({ siteAlias }) => {
     test.skip(siteAlias !== "course", "Online only")
   })
 
   /**
-   * Answer PostHog's onFeatureFlags with these flags on, the way
+   * Answer PostHog's onFeatureFlags with the flag on or off, the way
    * ask-tim-v3.spec.ts does: intercept the client course-v2.tsx assigns to
    * window.posthog and replace its onFeatureFlags.
    */
-  const stubFlags = (page: Page, flags: string[]) =>
-    page.addInitScript(flags => {
-      type FlagsCallback = (
-        flags: string[],
-        variants: Record<string, string | boolean>,
-        context?: { errorsLoading?: boolean }
-      ) => void
-      let client: unknown
-      Object.defineProperty(window, "posthog", {
-        configurable: true,
-        get:          () => client,
-        set:          (value: { onFeatureFlags: unknown }) => {
-          value.onFeatureFlags = (callback: FlagsCallback) => {
-            window.setTimeout(() =>
-              callback(flags, {}, { errorsLoading: false })
-            )
-            return () => undefined
+  const stubFlag = (page: Page, enabled: boolean) =>
+    page.addInitScript(
+      ({ enabled, flag }) => {
+        type FlagsCallback = (
+          flags: string[],
+          variants: Record<string, string | boolean>,
+          context?: { errorsLoading?: boolean }
+        ) => void
+        let client: unknown
+        Object.defineProperty(window, "posthog", {
+          configurable: true,
+          get:          () => client,
+          set:          (value: { onFeatureFlags: unknown }) => {
+            value.onFeatureFlags = (callback: FlagsCallback) => {
+              window.setTimeout(() =>
+                callback(enabled ? [flag] : [], {}, { errorsLoading: false })
+              )
+              return () => undefined
+            }
+            client = value
           }
-          client = value
-        }
-      })
-    }, flags)
+        })
+      },
+      { enabled, flag: LEARN_SEARCH_FLAG }
+    )
 
-  const cases: { name: string; flags: string[]; shown: SearchVariant }[] = [
-    {
-      name:  "the Learn search flag shows the Learn copy",
-      flags: [LEARN_SEARCH_FLAG],
-      shown: "learn"
-    },
-    {
-      name:  "the www search flag shows the learn-topics copy",
-      flags: [WWW_LEARN_SEARCH_FLAG],
-      shown: "learn-topics"
-    },
-    {
-      name:  "with both flags on, the Learn copy shows",
-      flags: [WWW_LEARN_SEARCH_FLAG, LEARN_SEARCH_FLAG],
-      shown: "learn"
-    }
-  ]
-  for (const { name, flags, shown } of cases) {
-    test(name, async ({ page, siteAlias }) => {
-      await stubFlags(page, flags)
-      const course = new CoursePage(page, siteAlias)
-      await course.goto()
-
-      await expect(homeCopy(page, shown)).toBeVisible()
-      for (const hidden of (["ocw", "learn", "learn-topics"] as const).filter(
-        copy => copy !== shown
-      )) {
-        await expect(homeCopy(page, hidden)).toBeHidden()
-      }
-    })
-  }
-
-  test("with both flags off, the OCW copy shows", async ({
+  test("the flag turned on shows the Learn copy", async ({
     page,
     siteAlias
   }) => {
-    await stubFlags(page, [])
+    await stubFlag(page, true)
+    const course = new CoursePage(page, siteAlias)
+    await course.goto()
+
+    await expect(homeCopy(page, "learn")).toBeVisible()
+    await expect(homeCopy(page, "ocw")).toBeHidden()
+  })
+
+  test("the flag turned off keeps the OCW copy", async ({
+    page,
+    siteAlias
+  }) => {
+    await stubFlag(page, false)
     const course = new CoursePage(page, siteAlias)
     await course.goto()
     await expect(
@@ -542,7 +423,6 @@ test.describe("The ocw-course-v2-learn-search and ocw-www-search-learn-api flags
 
     await expect(homeCopy(page, "ocw")).toBeVisible()
     await expect(homeCopy(page, "learn")).toBeHidden()
-    await expect(homeCopy(page, "learn-topics")).toBeHidden()
   })
 
   test("without the bundle, the OCW copy shows", async ({
@@ -557,7 +437,6 @@ test.describe("The ocw-course-v2-learn-search and ocw-www-search-learn-api flags
 
     await expect(homeCopy(page, "ocw")).toBeVisible()
     await expect(homeCopy(page, "learn")).toBeHidden()
-    await expect(homeCopy(page, "learn-topics")).toBeHidden()
   })
 })
 
@@ -674,7 +553,6 @@ test.describe("Topics while PostHog loads", () => {
 
     await expect(homeCopy(page, "ocw")).toBeVisible()
     await expect(homeCopy(page, "learn")).toBeHidden()
-    await expect(homeCopy(page, "learn-topics")).toBeHidden()
     await expect(page.locator("html")).not.toHaveAttribute(
       "data-search",
       "learn"
@@ -695,7 +573,6 @@ test.describe("Learn copy without JavaScript", () => {
 
     await expect(homeCopy(page, "ocw")).toBeVisible()
     await expect(homeCopy(page, "learn")).toBeHidden()
-    await expect(homeCopy(page, "learn-topics")).toBeHidden()
     // Nothing would ever reveal hidden Topics without JavaScript.
     await expect(
       homeCopy(page, "ocw").locator(".course-info-topics")
