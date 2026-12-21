@@ -74,6 +74,14 @@ jobs:
           SEARCH_API_URL: ${{ secrets.SEARCH_API_URL }}
           # The www search page prefixes course image paths with it
           RESOURCE_BASE_URL: ${{ secrets.RESOURCE_BASE_URL }}
+          # PostHog's QA project (the one live-qa.ocw.mit.edu uses), so previews
+          # can read feature flags. Its project key is public, so it's a repo
+          # variable; PostHog stays off while the variable is unset.
+          POSTHOG_ENABLED: "true"
+          POSTHOG_ENV: preview
+          POSTHOG_API_HOST: https://ph.ol.mit.edu
+          POSTHOG_UI_HOST: https://us.posthog.com
+          POSTHOG_PROJECT_API_KEY: ${{ vars.POSTHOG_PROJECT_API_KEY }}
 
       - name: Run the www hugo build
         run: (cd ../ocw-www; hugo --config "$GITHUB_WORKSPACE/ocw-hugo-projects/ocw-www/config.yaml" --destination "$PREVIEW_DIR" --baseURL "$PREVIEW_PATH/" --themesDir ../ocw-hugo-themes)
