@@ -18,7 +18,6 @@ interface Props {
   clearAllFilters: () => void
   toggleFacet: (name: string, value: string, isEnabled: boolean) => void
   updateUI: (newUI: string | null) => void
-  facetValueOptions?: Facets
 }
 
 export default function SearchFilterDrawer(props: Props) {

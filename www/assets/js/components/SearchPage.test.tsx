@@ -424,12 +424,19 @@ describe("SearchPage component", () => {
     expect(spySearchLearn).not.toHaveBeenCalled()
   })
 
-  test("drops topics OCW doesn't have by default", async () => {
-    renderComponent(serializeSearchParams({ activeFacets: { topics: ["AI"] } }))
-    await resolveSearch()
+  test.each([false, true])(
+    "keeps OCW's topics and drops others (Learn search: %s)",
+    async learnSearch => {
+      renderComponent(
+        serializeSearchParams({ activeFacets: { topics: ["AI", "Science"] } }),
+        learnSearch
+      )
+      await resolveSearch()
 
-    expect(spySearch.mock.calls[0][0].activeFacets?.topics).toEqual([])
-  })
+      const spy = learnSearch ? spySearchLearn : spySearch
+      expect(spy.mock.calls[0][0].activeFacets?.topics).toEqual(["Science"])
+    }
+  )
 
   describe("with Learn search", () => {
     const renderLearnSearch = (searchParam = "") =>
@@ -493,18 +500,6 @@ describe("SearchPage component", () => {
 
       expect(screen.queryByText("Sort by")).not.toBeInTheDocument()
       expect(screen.queryByRole("combobox")).not.toBeInTheDocument()
-    })
-
-    test("filters by Learn's topics and OCW's own", async () => {
-      renderLearnSearch(
-        serializeSearchParams({ activeFacets: { topics: ["AI", "Science"] } })
-      )
-      await resolveSearch()
-
-      expect(spySearchLearn.mock.calls[0][0].activeFacets?.topics).toEqual([
-        "AI",
-        "Science"
-      ])
     })
   })
 })

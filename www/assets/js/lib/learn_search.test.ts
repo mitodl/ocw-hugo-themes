@@ -23,7 +23,7 @@ const learnCourse = (overrides: Partial<LearnCourse> = {}): LearnCourse => ({
   title:          "Teaching College-Level Science and Engineering",
   description:    "<p>How to&nbsp;teach.</p><p>Second paragraph.</p>",
   image:          { url: "https://ocw.mit.edu/courses/5-95j-fall-2015/cover.jpg" },
-  topics:         [{ name: "Education & Teaching" }, { name: "Engineering" }],
+  ocw_topics:     ["Education", "Engineering"],
   course_feature: ["Lecture Notes"],
   course:         {
     course_numbers: [
@@ -114,14 +114,17 @@ describe("Learn search adapter", () => {
       // "Music and Theater Arts" is an old open.mit.edu name with no Learn number
       expect(query.getAll("department")).toEqual(["18"])
       expect(query.getAll("level")).toEqual(["graduate", "noncredit"])
-      // Learn topics filter as topics; OCW's own topic names (older links) as OCW topics
-      expect(query.getAll("topic")).toEqual(["Mathematics"])
-      expect(query.getAll("ocw_topic")).toEqual(["Linear Algebra"])
+      // Topics are OCW's own, which Learn stores as OCW topics
+      expect(query.getAll("ocw_topic")).toEqual([
+        "Mathematics",
+        "Linear Algebra"
+      ])
+      expect(query.has("topic")).toBe(false)
       expect(query.getAll("course_feature")).toEqual(["Lecture Videos"])
       expect(query.getAll("aggregations")).toEqual([
         "department",
         "level",
-        "topic",
+        "ocw_topic",
         "course_feature"
       ])
       // Learn's vector search has no MIT course number sort
@@ -161,6 +164,28 @@ describe("Learn search adapter", () => {
   })
 
   describe("learnResponseToSearchResults", () => {
+    it("leaves out runs without a slug", () => {
+      const [run] = learnCourse().runs
+      const results = learnResponseToSearchResults(
+        {
+          count:   2,
+          results: [
+            learnCourse({
+              runs: [{ ...run, id: 8, slug: null }, run]
+            }),
+            learnCourse({ id: 2, runs: [{ ...run, slug: null }] })
+          ]
+        },
+        { activeFacets: { type: [LearningResourceType.Course] } }
+      )
+
+      const [withSlug, withoutSlug] = results.hits.hits.map(hit =>
+        toLearningResource(hit._source)
+      )
+      expect(withSlug.url).toBe("/courses/5-95j-fall-2015/")
+      expect(withoutSlug.url).toBeNull()
+    })
+
     it("returns courses, counts and suggestions in the open.mit.edu shape", () => {
       const results = learnResponseToSearchResults(
         {
@@ -173,7 +198,7 @@ describe("Learn search adapter", () => {
                 { key: "21M", doc_count: 1 }
               ],
               level:          [{ key: "noncredit", doc_count: 2 }],
-              topic:          [{ key: "Engineering", doc_count: 5 }],
+              ocw_topic:      [{ key: "Engineering", doc_count: 5 }],
               course_feature: [{ key: "Exams", doc_count: 4 }]
             },
             suggest: ["engineering"]
@@ -205,7 +230,7 @@ describe("Learn search adapter", () => {
         coursenum:           "5.95J",
         level:               ["Graduate"],
         instructors:         ["Dr. Janet Rankin", "Ann Lee"],
-        topics:              [{ name: "Education & Teaching" }, { name: "Engineering" }],
+        topics:              [{ name: "Education" }, { name: "Engineering" }],
         description:         "How to teach. Second paragraph.",
         course_feature_tags: ["Lecture Notes"]
       })

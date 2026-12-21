@@ -25,9 +25,7 @@ import {
   SEARCH_COMPACT_UI,
   DEFAULT_UI_PAGE_SIZE,
   COMPACT_UI_PAGE_SIZE,
-  OCW_PLATFORM,
-  FACET_OPTIONS,
-  LEARN_FACET_OPTIONS
+  OCW_PLATFORM
 } from "../lib/constants"
 import { emptyOrNil, isDoubleQuoted } from "../lib/util"
 import { FacetManifest, LearningResourceResult } from "../LearningResources"
@@ -267,9 +265,6 @@ export default function SearchPage(props: SearchPageProps) {
             clearAllFilters={clearAllFilters}
             toggleFacet={toggleFacet}
             updateUI={updateUI}
-            facetValueOptions={
-              learnSearch ? LEARN_FACET_OPTIONS : FACET_OPTIONS
-            }
           />
           <div className="search-results-area col-12 col-lg-9 pb-2 pt-2 pr-lg-0">
             <div

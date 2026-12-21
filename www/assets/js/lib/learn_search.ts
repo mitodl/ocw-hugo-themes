@@ -18,7 +18,7 @@ import {
 } from "@mitodl/course-search-utils"
 
 import departments from "../../../../base-theme/data/departments.json"
-import { LEARN_TOPICS, OCW_PLATFORM } from "./constants"
+import { OCW_PLATFORM } from "./constants"
 
 /**
  * Learn's vector search refuses requests past its first 1,000 results
@@ -26,11 +26,14 @@ import { LEARN_TOPICS, OCW_PLATFORM } from "./constants"
  */
 export const LEARN_RESULT_WINDOW = 1000
 
-/** Our facet name -> Learn's filter and aggregation name. */
+/**
+ * Our facet name -> Learn's filter and aggregation name. Topics are OCW's own,
+ * which Learn stores for OCW courses alongside its own topic list.
+ */
 const COURSE_FACETS: Record<string, string> = {
   department_name:     "department",
   level:               "level",
-  topics:              "topic",
+  topics:              "ocw_topic",
   course_feature_tags: "course_feature"
 }
 
@@ -56,8 +59,6 @@ const FROM_LEARN_VALUES: Record<string, Record<string, string>> = {
   department: invert(DEPARTMENT_NUMBERS),
   level:      invert(LEVEL_CODES)
 }
-
-const LEARN_TOPIC_NAMES = new Set(LEARN_TOPICS)
 
 /**
  * The Learn API URL for a course search. Learn's vector search has no MIT
@@ -87,14 +88,6 @@ export const buildLearnSearchUrl = (params: SearchQueryParams): string => {
       return
     }
     values.forEach((value: string) => {
-      if (facet === "topics") {
-        // Links from course pages still use OCW's own topic names.
-        query.append(
-          LEARN_TOPIC_NAMES.has(value) ? "topic" : "ocw_topic",
-          value
-        )
-        return
-      }
       const learnValue = TO_LEARN_VALUES[facet] ?
         TO_LEARN_VALUES[facet][value] :
         value
@@ -117,10 +110,6 @@ export const buildLearnSearchUrl = (params: SearchQueryParams): string => {
 interface LearnBucket {
   key: string
   doc_count: number
-}
-
-interface LearnTopic {
-  name: string
 }
 
 interface LearnCourseNumber {
@@ -149,7 +138,8 @@ export interface LearnCourse {
   title: string
   description: string | null
   image: { url: string } | null
-  topics: LearnTopic[]
+  /** OCW's own topics, at every level. Learn's topics are in `topics`. */
+  ocw_topics: string[] | null
   course_feature: string[] | null
   course: { course_numbers: LearnCourseNumber[] } | null
   runs: LearnRun[]
@@ -226,6 +216,9 @@ const displayedCourseNumber = (
 }
 
 /** A Learn course as an open.mit.edu course document, with the fields lib/search.ts reads. */
+const hasSlug = (run: LearnRun): run is LearnRun & { slug: string } =>
+  Boolean(run.slug)
+
 const toCourseDocument = (
   course: LearnCourse,
   departmentNumbers: string[]
@@ -241,9 +234,11 @@ const toCourseDocument = (
     departmentNumbers
   ),
   course_id:           course.readable_id,
-  topics:              course.topics.map(topic => topic.name),
+  topics:              course.ocw_topics ?? [],
   course_feature_tags: course.course_feature ?? [],
-  runs:                course.runs.map(run => ({
+  // The page links each card to a run's slug, so runs without one are left
+  // out. A course with no runs left gets no link.
+  runs:                course.runs.filter(hasSlug).map(run => ({
     id:          run.id,
     slug:        run.slug,
     published:   run.published,
