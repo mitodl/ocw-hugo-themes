@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026.12.21.1] - 2026-12-21
+
+### Changes
+
+- **fix: keep the X account tag and drop the keywords tag on v3 pages** (#1944) by 71461724+umar8hassan@users.noreply.github.com
+- **feat: add a support link to the course v3 header** (#1942) by 71461724+umar8hassan@users.noreply.github.com
+- **feat: name MIT Learn in v3 course page metadata** (#1939) by 71461724+umar8hassan@users.noreply.github.com
+
 ## [2026.12.15.1] - 2026-12-15
 
 ### Changes
