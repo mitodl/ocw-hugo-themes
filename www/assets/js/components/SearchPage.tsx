@@ -15,7 +15,8 @@ import SearchBox from "./SearchBox"
 import SearchFilterDrawer from "./SearchFilterDrawer"
 import Loading, { Spinner } from "./Loading"
 
-import { search } from "../lib/api"
+import { search, searchLearn } from "../lib/api"
+import { LEARN_RESULT_WINDOW } from "../lib/learn_search"
 import { searchResultToLearningResource } from "../lib/search"
 import { expandFacetAliases, mergeAliasedAggregations } from "../lib/facets"
 import {
@@ -49,10 +50,15 @@ interface Result {
 
 type SearchPageProps = {
   history: RouterHistory
+  /**
+   * Search MIT Learn's search API instead of open.mit.edu. Learn search covers
+   * courses only, so the Resources tab and the sort menu are hidden.
+   */
+  learnSearch?: boolean
 }
 
 export default function SearchPage(props: SearchPageProps) {
-  const { history } = props
+  const { history, learnSearch = false } = props
   const [results, setSearchResults] = useState<Result[]>([])
   const [aggregations, setAggregations] = useState<Aggregations>(new Map())
   const [suggestions, setSuggestions] = useState<string[]>([])
@@ -74,7 +80,11 @@ export default function SearchPage(props: SearchPageProps) {
       ui: any // eslint-disable-line @typescript-eslint/no-explicit-any
     ) => {
       activeFacets["offered_by"] = [OCW_PLATFORM]
-      if (activeFacets?.type && activeFacets.type.length > 1) {
+      if (learnSearch) {
+        // Learn search covers courses only. Links to the Resources tab
+        // (type=resourcefile) get the course search too.
+        activeFacets["type"] = [LearningResourceType.Course]
+      } else if (activeFacets?.type && activeFacets.type.length > 1) {
         // Default is LR_TYPE_ALL, don't want that here. course or resourcefile only
         activeFacets["type"] = [LearningResourceType.Course]
       }
@@ -86,7 +96,7 @@ export default function SearchPage(props: SearchPageProps) {
       const allowedAggregations = relevantFacets.map(facet => facet[0])
 
       setRequestInFlight(true)
-      const newResults = await search({
+      const newResults = await (learnSearch ? searchLearn : search)({
         text,
         from,
         activeFacets: expandFacetAliases(activeFacets),
@@ -142,7 +152,8 @@ export default function SearchPage(props: SearchPageProps) {
       setCompletedInitialLoad,
       setSuggestions,
       setRequestInFlight,
-      setSearchApiFailed
+      setSearchApiFailed,
+      learnSearch
     ]
   )
 
@@ -217,9 +228,9 @@ export default function SearchPage(props: SearchPageProps) {
     [toggleFacets, activeFacets]
   )
 
-  const facetMap = isResourceSearch(activeFacets) ?
-    RESOURCE_FACETS :
-    COURSE_FACETS
+  // Learn search covers courses only, whatever the type in the URL.
+  const resourceSearch = !learnSearch && isResourceSearch(activeFacets)
+  const facetMap = resourceSearch ? RESOURCE_FACETS : COURSE_FACETS
   const pageSize = getPageSizeFromUIParam(ui)
   return (
     <div className="search-page w-100">
@@ -258,7 +269,7 @@ export default function SearchPage(props: SearchPageProps) {
           <div className="search-results-area col-12 col-lg-9 pb-2 pt-2 pr-lg-0">
             <div
               className={`search-toggle ${
-                isResourceSearch(activeFacets) ? "nofacet" : "facet"
+                resourceSearch ? "nofacet" : "facet"
               }`}
             >
               {!emptyOrNil(suggestions) ? (
@@ -296,28 +307,36 @@ export default function SearchPage(props: SearchPageProps) {
                 </div>
               ) : null}
               <ul className="nav pl-2 pb-2 d-flex flex-direction-row mb-1">
-                <li className="nav-item flex-grow-0">
-                  <button
-                    className={`nav-link search-nav ${
-                      isResourceSearch(activeFacets) ? "" : "active"
-                    }`}
-                    type="button"
-                    onClick={toggleResourceSearch(false)}
-                  >
-                    Courses
-                  </button>
-                </li>
-                <li className="nav-item flex-grow-0">
-                  <button
-                    className={`nav-link search-nav ${
-                      isResourceSearch(activeFacets) ? "active" : ""
-                    }`}
-                    type="button"
-                    onClick={toggleResourceSearch(true)}
-                  >
-                    Resources
-                  </button>
-                </li>
+                {learnSearch ? (
+                  <li className="nav-item flex-grow-0">
+                    <span className="nav-link search-nav active">Courses</span>
+                  </li>
+                ) : (
+                  <>
+                    <li className="nav-item flex-grow-0">
+                      <button
+                        className={`nav-link search-nav ${
+                          isResourceSearch(activeFacets) ? "" : "active"
+                        }`}
+                        type="button"
+                        onClick={toggleResourceSearch(false)}
+                      >
+                        Courses
+                      </button>
+                    </li>
+                    <li className="nav-item flex-grow-0">
+                      <button
+                        className={`nav-link search-nav ${
+                          isResourceSearch(activeFacets) ? "active" : ""
+                        }`}
+                        type="button"
+                        onClick={toggleResourceSearch(true)}
+                      >
+                        Resources
+                      </button>
+                    </li>
+                  </>
+                )}
                 <li
                   aria-live="polite"
                   aria-atomic="true"
@@ -330,7 +349,8 @@ export default function SearchPage(props: SearchPageProps) {
                     </span>
                   ) : null}
                 </li>
-                {!isResourceSearch(activeFacets) ? (
+                {/* Learn search can't sort by MIT course number or date. */}
+                {!learnSearch && !resourceSearch ? (
                   <li className="sort-nav-item nav-item d-flex align-items-center justify-content-end">
                     <label className="mb-0" htmlFor="sort-dropdown">
                       Sort by
@@ -369,7 +389,10 @@ export default function SearchPage(props: SearchPageProps) {
             </div>
             {/* @ts-expect-error: react-infinite-scroller types are outdated for React 18; runtime is correct */}
             <InfiniteScroll
-              hasMore={from + pageSize < total}
+              hasMore={
+                from + pageSize <
+                (learnSearch ? Math.min(total, LEARN_RESULT_WINDOW) : total)
+              }
               loadMore={loadMore}
               initialLoad={false}
               loader={
