@@ -1,5 +1,8 @@
 /* eslint-disable camelcase */
-import { LearningResourceType } from "@mitodl/course-search-utils"
+import {
+  LearningResourceType,
+  SearchQueryParams
+} from "@mitodl/course-search-utils"
 
 import { COURSENUM_SORT_FIELD } from "./constants"
 import {
@@ -79,10 +82,36 @@ describe("Learn search adapter", () => {
   })
 
   describe("buildLearnSearchUrl", () => {
-    it("searches OCW courses with Learn's vector search, filters and counts", () => {
+    it("asks Learn for every OCW match of a text search, unfiltered", () => {
+      const url = buildLearnSearchUrl({ text: " linear algebra " })
+      const { endpoint, query } = parse(url)
+
+      expect(endpoint).toBe(
+        `${API_BASE_URL}/api/v0/vector_learning_resources_search/`
+      )
+      expect(Object.fromEntries(query)).toEqual({
+        platform:           "ocw",
+        resource_type:      "course",
+        q:                  "linear algebra",
+        hybrid_search:      "true",
+        score_cutoff_ratio: "0.03"
+      })
+      // Its pages, filters and counts all come from the one response
+      expect(
+        buildLearnSearchUrl({
+          text:         "linear algebra",
+          from:         20,
+          size:         10,
+          activeFacets: { department_name: ["Mathematics"] },
+          aggregations: ["department_name"]
+        })
+      ).toBe(url)
+    })
+
+    it("has Learn page, filter and count when there's no search text", () => {
       const { endpoint, query } = parse(
         buildLearnSearchUrl({
-          text:         " linear algebra ",
+          text:         "   ",
           from:         20,
           size:         10,
           sort:         { field: COURSENUM_SORT_FIELD, option: "desc" },
@@ -108,11 +137,11 @@ describe("Learn search adapter", () => {
       )
       expect(query.get("platform")).toBe("ocw")
       expect(query.get("resource_type")).toBe("course")
-      expect(query.get("q")).toBe("linear algebra")
-      expect(query.get("hybrid_search")).toBe("true")
-      // Learn ignores these with search text, so every page has the same URL
-      expect(query.has("offset")).toBe(false)
-      expect(query.has("limit")).toBe(false)
+      expect(query.has("q")).toBe(false)
+      expect(query.has("hybrid_search")).toBe(false)
+      expect(query.has("score_cutoff_ratio")).toBe(false)
+      expect(query.get("offset")).toBe("20")
+      expect(query.get("limit")).toBe("10")
       // "Music and Theater Arts" is an old open.mit.edu name with no Learn number
       expect(query.getAll("department")).toEqual(["18"])
       expect(query.getAll("level")).toEqual(["graduate", "noncredit"])
@@ -133,22 +162,6 @@ describe("Learn search adapter", () => {
       expect(query.has("sortby")).toBe(false)
       expect(query.has("offered_by")).toBe(false)
       expect(query.has("type")).toBe(false)
-    })
-
-    it("leaves out the search text settings when there's no text", () => {
-      const { query } = parse(
-        buildLearnSearchUrl({
-          text:         "   ",
-          from:         100,
-          size:         50,
-          activeFacets: { type: [LearningResourceType.Course] }
-        })
-      )
-
-      expect(query.has("q")).toBe(false)
-      expect(query.has("hybrid_search")).toBe(false)
-      expect(query.get("offset")).toBe("100")
-      expect(query.get("limit")).toBe("50")
     })
 
     it("ignores filters for the removed Resources tab", () => {
@@ -303,6 +316,134 @@ describe("Learn search adapter", () => {
       expect(ids(0, 10)).toEqual([1, 2, 3, 4, 5])
       // nothing is left past the end, even when the whole list fits one page
       expect(ids(10, 10)).toEqual([])
+    })
+
+    describe("filtering a text search", () => {
+      const course = (
+        id: number,
+        departments: string[],
+        level: string,
+        ocw_topics: string[] = [],
+        course_feature: string[] = []
+      ) => {
+        const [run] = learnCourse().runs ?? []
+        const runWithLevel = { ...run, level: [{ code: level, name: level }] }
+        return learnCourse({
+          id,
+          departments: departments.map(department_id => ({
+            department_id
+          })) as LearnCourse["departments"],
+          // Two runs at one level still count as one course
+          runs: [runWithLevel, runWithLevel] as LearnCourse["runs"],
+          ocw_topics,
+          course_feature
+        })
+      }
+      const courses = [
+        course(1, ["18"], "undergraduate", ["Algebra"], ["Exams"]),
+        course(2, ["18", "8"], "graduate", ["Algebra", "Physics"]),
+        course(3, ["8"], "undergraduate", ["Physics"], ["Exams"]),
+        course(4, ["6"], "graduate")
+      ]
+      const search = (
+        activeFacets: SearchQueryParams["activeFacets"],
+        params: SearchQueryParams = {}
+      ) => {
+        const { hits, aggregations } = learnResponseToSearchResults(
+          { count: courses.length, results: courses },
+          {
+            text:         "algebra",
+            aggregations: [
+              "department_name",
+              "level",
+              "topics",
+              "course_feature_tags"
+            ],
+            activeFacets,
+            ...params
+          }
+        )
+        return {
+          total:  hits.total,
+          ids:    hits.hits.map(hit => hit._source.id),
+          counts: Object.fromEntries(
+            Object.entries(aggregations).map(([facet, { buckets }]) => [
+              facet,
+              Object.fromEntries(
+                buckets.map(({ key, doc_count }) => [key, doc_count])
+              )
+            ])
+          )
+        }
+      }
+
+      it("counts every result when nothing is selected", () => {
+        expect(search({})).toEqual({
+          total:  4,
+          ids:    [1, 2, 3, 4],
+          counts: {
+            department_name: {
+              Mathematics:                                   2,
+              Physics:                                       2,
+              "Electrical Engineering and Computer Science": 1
+            },
+            level:               { Undergraduate: 2, Graduate: 2 },
+            topics:              { Algebra: 2, Physics: 2 },
+            course_feature_tags: { Exams: 2 }
+          }
+        })
+      })
+
+      it("gives as many results as the count next to each filter", () => {
+        const { counts } = search({})
+        Object.entries(counts).forEach(([facet, values]) =>
+          Object.entries(values).forEach(([value, count]) =>
+            expect([value, search({ [facet]: [value] }).total]).toEqual([
+              value,
+              count
+            ])
+          )
+        )
+      })
+
+      it("matches any value of a filter, and every filter", () => {
+        const eecsOrPhysics = [
+          "Physics",
+          "Electrical Engineering and Computer Science"
+        ]
+        expect(search({ department_name: eecsOrPhysics }).ids).toEqual([
+          2, 3, 4
+        ])
+        expect(
+          search({ department_name: eecsOrPhysics, level: ["Graduate"] }).ids
+        ).toEqual([2, 4])
+      })
+
+      it("ignores a filter's own selection in its counts", () => {
+        const { counts } = search({ department_name: ["Physics"] })
+        expect(counts.department_name).toEqual(
+          search({}).counts.department_name
+        )
+        expect(counts.level).toEqual({ Undergraduate: 1, Graduate: 1 })
+        expect(counts.course_feature_tags).toEqual({ Exams: 1 })
+      })
+
+      it("pages through the filtered results", () => {
+        const physics = { department_name: ["Physics"] }
+        expect(search(physics, { from: 0, size: 1 })).toMatchObject({
+          total: 2,
+          ids:   [2]
+        })
+        expect(search(physics, { from: 1, size: 1 }).ids).toEqual([3])
+      })
+
+      it("gives no results when none match, and ignores unknown departments", () => {
+        expect(search({ topics: ["Poetry"] })).toMatchObject({
+          total: 0,
+          ids:   []
+        })
+        expect(search({ department_name: ["Philosophy"] }).total).toBe(4)
+      })
     })
 
     it("uses the page Learn cut when there's no search text", () => {

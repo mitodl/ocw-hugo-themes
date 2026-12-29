@@ -64,18 +64,18 @@ export const search = async (params: SearchQueryParams) =>
     })
   )
 
-/** The latest Learn text search, whose response holds all of its pages. */
+/** The latest Learn text search, whose response holds all of its matches. */
 let latestTextSearch: { url: string; data: LearnSearchResponse } | null = null
 
 /**
  * Searches MIT Learn's search API, returning results in the same shape as
- * `search`. A text search is requested once, and its later pages are cut from
- * that response. Asking Learn again can give a different order and number of
- * results, which would repeat some courses and skip others.
+ * `search`. A text search is requested once, and its filters, counts and later
+ * pages all come from that response. Asking Learn again can give a different
+ * order and number of results, which would repeat some courses and skip others.
  */
 export const searchLearn = async (params: SearchQueryParams) => {
   const url = buildLearnSearchUrl(params)
-  if (params.from && latestTextSearch?.url === url) {
+  if (latestTextSearch?.url === url) {
     return learnResponseToSearchResults(latestTextSearch.data, params)
   }
 

@@ -32,6 +32,13 @@ import { OCW_PLATFORM } from "./constants"
 export const LEARN_RESULT_WINDOW = 1000
 
 /**
+ * How far below the best match a text search's results may score, as a fraction
+ * of its score. Learn's default, 0.1, gives about 20-40 courses, too few to
+ * filter: most filters would leave one or two.
+ */
+const TEXT_SEARCH_SCORE_CUTOFF_RATIO = "0.03"
+
+/**
  * Our facet name -> Learn's filter and aggregation name. Topics are OCW's own,
  * which Learn stores for OCW courses alongside its own topic list.
  */
@@ -73,12 +80,41 @@ export const hasSearchText = ({ text }: SearchQueryParams): boolean =>
   Boolean(text?.trim())
 
 /**
- * The Learn API URL for a course search. Every page of a text search has the
- * same URL, since its one response holds them all. Learn's vector search has no
- * MIT course number sort, so any sort the page asks for is left out.
+ * The selected filters by Learn's names and values. Names Learn has no value
+ * for, such as an old department name in a saved link, are left out.
+ */
+const learnFilters = ({
+  activeFacets = {}
+}: SearchQueryParams): Record<string, string[]> =>
+  Object.fromEntries(
+    Object.entries(COURSE_FACETS)
+      .map(([facet, learnName]): [string, string[]] => {
+        const values: string[] =
+          activeFacets[facet as keyof typeof activeFacets] ?? []
+        const learnValues = TO_LEARN_VALUES[facet]
+        return [
+          learnName,
+          learnValues ?
+            values.map(value => learnValues[value]).filter(Boolean) :
+            values
+        ]
+      })
+      .filter(([, values]) => values.length > 0)
+  )
+
+const learnAggregationNames = ({
+  aggregations = []
+}: SearchQueryParams): string[] =>
+  aggregations.map(facet => COURSE_FACETS[facet]).filter(Boolean)
+
+/**
+ * The Learn API URL for a course search. A text search's URL depends only on
+ * its text: its one response holds every page, and the page filters and counts
+ * it (see `filterTextSearch`). Learn's vector search has no MIT course number
+ * sort, so any sort the page asks for is left out.
  */
 export const buildLearnSearchUrl = (params: SearchQueryParams): string => {
-  const { text, from, size, activeFacets = {}, aggregations = [] } = params
+  const { text, from, size } = params
 
   const query = new URLSearchParams({
     platform:      "ocw",
@@ -88,33 +124,19 @@ export const buildLearnSearchUrl = (params: SearchQueryParams): string => {
     query.append("q", text.trim())
     // Keyword and meaning-based matching together, as on learn.mit.edu.
     query.append("hybrid_search", "true")
+    query.append("score_cutoff_ratio", TEXT_SEARCH_SCORE_CUTOFF_RATIO)
   } else {
     query.append("offset", String(from ?? 0))
     if (size) {
       query.append("limit", String(size))
     }
+    Object.entries(learnFilters(params)).forEach(([learnName, values]) =>
+      values.forEach(value => query.append(learnName, value))
+    )
+    learnAggregationNames(params).forEach(learnName =>
+      query.append("aggregations", learnName)
+    )
   }
-
-  Object.entries(activeFacets).forEach(([facet, values]) => {
-    const learnName = COURSE_FACETS[facet]
-    if (!learnName || !values) {
-      return
-    }
-    values.forEach((value: string) => {
-      const learnValue = TO_LEARN_VALUES[facet] ?
-        TO_LEARN_VALUES[facet][value] :
-        value
-      if (learnValue) {
-        query.append(learnName, learnValue)
-      }
-    })
-  })
-
-  aggregations.forEach(facet => {
-    if (COURSE_FACETS[facet]) {
-      query.append("aggregations", COURSE_FACETS[facet])
-    }
-  })
 
   const baseUrl = (process.env.MIT_LEARN_API_BASE_URL ?? "").replace(/\/$/, "")
   return `${baseUrl}/api/v0/vector_learning_resources_search/?${query}`
@@ -255,16 +277,90 @@ const toAggregations = (
       ])
   )
 
-/** The page's results: cut from a text search's full list, or all Learn sent. */
-const pageOfResults = (
-  results: LearnCourse[],
+/** A course's values for each of Learn's filters. */
+const COURSE_VALUES: Record<
+  string,
+  (course: LearnCourse) => string[] | null | undefined
+> = {
+  department: course =>
+    course.departments?.map(department => department.department_id),
+  level: course =>
+    course.runs?.flatMap(run => run.level.map(level => level.code)),
+  ocw_topic:      course => course.ocw_topics,
+  course_feature: course => course.course_feature
+}
+
+const courseValues = (course: LearnCourse, learnName: string): string[] =>
+  COURSE_VALUES[learnName](course) ?? []
+
+/**
+ * Filters and counts a text search's results here rather than in Learn. Learn
+ * applies filters before it ranks, so a filtered text search brings in courses
+ * that weren't in the unfiltered results, and the count shown next to a filter
+ * wouldn't match what selecting it gives.
+ *
+ * Courses match any selected value of a filter, and every filter that has one.
+ * Each filter's counts ignore its own selection, so its other values can still
+ * be added.
+ */
+const filterTextSearch = (
+  courses: LearnCourse[],
   params: SearchQueryParams
-): LearnCourse[] => {
+) => {
+  const filters = Object.entries(learnFilters(params))
+  const matching = (ignoredFilter?: string) =>
+    courses.filter(course =>
+      filters.every(
+        ([learnName, selected]) =>
+          learnName === ignoredFilter ||
+          courseValues(course, learnName).some(value =>
+            selected.includes(value)
+          )
+      )
+    )
+
+  const countValues = (learnName: string): LearnBucket[] => {
+    const counts = new Map<string, number>()
+    matching(learnName).forEach(course =>
+      new Set(courseValues(course, learnName)).forEach(value =>
+        counts.set(value, (counts.get(value) ?? 0) + 1)
+      )
+    )
+    return Array.from(counts, ([key, doc_count]) => ({ key, doc_count })).sort(
+      (a, b) => b.doc_count - a.doc_count || a.key.localeCompare(b.key)
+    )
+  }
+
+  return {
+    courses:      matching(),
+    aggregations: Object.fromEntries(
+      learnAggregationNames(params).map(learnName => [
+        learnName,
+        countValues(learnName)
+      ])
+    )
+  }
+}
+
+/** The page's courses, with the total and counts for the whole search. */
+const pageOfResults = (
+  data: LearnSearchResponse,
+  params: SearchQueryParams
+) => {
   if (!hasSearchText(params)) {
-    return results
+    return {
+      courses:      data.results,
+      total:        data.count,
+      aggregations: data.metadata?.aggregations ?? {}
+    }
   }
   const { from = 0, size } = params
-  return results.slice(from, size ? from + size : undefined)
+  const { courses, aggregations } = filterTextSearch(data.results, params)
+  return {
+    courses: courses.slice(from, size ? from + size : undefined),
+    total:   courses.length,
+    aggregations
+  }
 }
 
 /** Learn's response in the shape of an open.mit.edu search response. */
@@ -272,16 +368,17 @@ export const learnResponseToSearchResults = (
   data: LearnSearchResponse,
   params: SearchQueryParams
 ) => {
-  const departmentNumbers = (params.activeFacets?.department_name ?? [])
-    .map(title => DEPARTMENT_NUMBERS[title])
-    .filter(Boolean)
-  const hits = pageOfResults(data.results, params).map(course => ({
-    _source: toCourseDocument(course, departmentNumbers)
-  }))
+  const departmentNumbers = learnFilters(params).department ?? []
+  const { courses, total, aggregations } = pageOfResults(data, params)
 
   return {
-    hits:         { total: data.count, hits },
-    aggregations: toAggregations(data.metadata?.aggregations ?? {}),
+    hits: {
+      total,
+      hits: courses.map(course => ({
+        _source: toCourseDocument(course, departmentNumbers)
+      }))
+    },
+    aggregations: toAggregations(aggregations),
     suggest:      data.metadata?.suggest ?? []
   }
 }

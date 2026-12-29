@@ -91,27 +91,34 @@ describe("API module", () => {
         // What Learn could answer if it were asked again
         respondWith(3, 1)
 
-        expect(await searchIds({ text: "algebra", from: 0 })).toEqual([1, 2])
-        expect(await searchIds({ text: "algebra", from: 2 })).toEqual([3])
+        expect(await searchIds({ text: "geometry", from: 0 })).toEqual([1, 2])
+        expect(await searchIds({ text: "geometry", from: 2 })).toEqual([3])
         expect(mockFetch).toHaveBeenCalledTimes(1)
       })
 
-      it("runs a new search when the text or filters change, or it's repeated", async () => {
+      it("only runs a new text search when the text changes", async () => {
         respondWith(1, 2, 3)
         respondWith(4, 5, 6)
-        respondWith(7, 8, 9)
-        respondWith(10, 11, 12)
-        const physics = {
-          text:         "physics",
-          activeFacets: { level: ["Graduate"] }
-        }
+        const filtered = { activeFacets: { level: ["Graduate"] } }
 
         expect(await searchIds({ text: "algebra", from: 0 })).toEqual([1, 2])
+        expect(await searchIds({ text: "algebra", from: 0 })).toEqual([1, 2])
+        // These courses have no level
+        expect(await searchIds({ text: "algebra", ...filtered })).toEqual([])
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+
         expect(await searchIds({ text: "physics", from: 0 })).toEqual([4, 5])
-        expect(await searchIds({ ...physics, from: 0 })).toEqual([7, 8])
-        expect(await searchIds({ ...physics, from: 2 })).toEqual([9])
-        expect(await searchIds({ ...physics, from: 0 })).toEqual([10, 11])
-        expect(mockFetch).toHaveBeenCalledTimes(4)
+        expect(mockFetch).toHaveBeenCalledTimes(2)
+      })
+
+      it("asks again after a failed text search", async () => {
+        mockFetch.mockResponseOnce("", { status: 500 })
+        respondWith(1, 2)
+
+        expect(await searchLearn({ text: "calculus" })).toEqual({
+          apiFailed: true
+        })
+        expect(await searchIds({ text: "calculus" })).toEqual([1, 2])
       })
 
       it("requests every page when there's no search text", async () => {
@@ -127,7 +134,7 @@ describe("API module", () => {
     it("should flag a failed search", async () => {
       mockFetch.mockResponse("", { status: 400 })
 
-      expect(await searchLearn({ text: "my text!" })).toEqual({
+      expect(await searchLearn({ text: "failing text" })).toEqual({
         apiFailed: true
       })
     })
