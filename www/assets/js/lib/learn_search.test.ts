@@ -90,11 +90,10 @@ describe("Learn search adapter", () => {
         `${API_BASE_URL}/api/v0/vector_learning_resources_search/`
       )
       expect(Object.fromEntries(query)).toEqual({
-        platform:           "ocw",
-        resource_type:      "course",
-        q:                  "linear algebra",
-        hybrid_search:      "true",
-        score_cutoff_ratio: "0.03"
+        platform:      "ocw",
+        resource_type: "course",
+        q:             "linear algebra",
+        hybrid_search: "true"
       })
       // Its pages, filters and counts all come from the one response
       expect(
@@ -139,7 +138,6 @@ describe("Learn search adapter", () => {
       expect(query.get("resource_type")).toBe("course")
       expect(query.has("q")).toBe(false)
       expect(query.has("hybrid_search")).toBe(false)
-      expect(query.has("score_cutoff_ratio")).toBe(false)
       expect(query.get("offset")).toBe("20")
       expect(query.get("limit")).toBe("10")
       // "Music and Theater Arts" is an old open.mit.edu name with no Learn number

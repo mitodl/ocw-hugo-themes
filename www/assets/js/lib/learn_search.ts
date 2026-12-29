@@ -32,13 +32,6 @@ import { OCW_PLATFORM } from "./constants"
 export const LEARN_RESULT_WINDOW = 1000
 
 /**
- * How far below the best match a text search's results may score, as a fraction
- * of its score. Learn's default, 0.1, gives about 20-40 courses, too few to
- * filter: most filters would leave one or two.
- */
-const TEXT_SEARCH_SCORE_CUTOFF_RATIO = "0.03"
-
-/**
  * Our facet name -> Learn's filter and aggregation name. Topics are OCW's own,
  * which Learn stores for OCW courses alongside its own topic list.
  */
@@ -124,7 +117,6 @@ export const buildLearnSearchUrl = (params: SearchQueryParams): string => {
     query.append("q", text.trim())
     // Keyword and meaning-based matching together, as on learn.mit.edu.
     query.append("hybrid_search", "true")
-    query.append("score_cutoff_ratio", TEXT_SEARCH_SCORE_CUTOFF_RATIO)
   } else {
     query.append("offset", String(from ?? 0))
     if (size) {
