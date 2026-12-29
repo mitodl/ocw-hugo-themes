@@ -1,5 +1,6 @@
 import { search, searchLearn } from "./api"
 import { FetchMock } from "jest-fetch-mock"
+import { SearchQueryParams } from "@mitodl/course-search-utils"
 
 jest.mock("@mitodl/course-search-utils", () => ({
   ...jest.requireActual("@mitodl/course-search-utils"),
@@ -67,6 +68,59 @@ describe("API module", () => {
         hits:         { total: 0, hits: [] },
         aggregations: {},
         suggest:      []
+      })
+    })
+
+    describe("paging", () => {
+      const course = (id: number) => ({
+        id,
+        course: { course_numbers: [] },
+        runs:   []
+      })
+      const respondWith = (...ids: number[]) =>
+        mockFetch.mockResponseOnce(
+          JSON.stringify({ count: ids.length, results: ids.map(course) })
+        )
+      const searchIds = async (params: SearchQueryParams) =>
+        (await searchLearn({ size: 2, ...params })).hits.hits.map(
+          (hit: { _source: { id: number } }) => hit._source.id
+        )
+
+      it("cuts a text search's later pages from its first response", async () => {
+        respondWith(1, 2, 3)
+        // What Learn could answer if it were asked again
+        respondWith(3, 1)
+
+        expect(await searchIds({ text: "algebra", from: 0 })).toEqual([1, 2])
+        expect(await searchIds({ text: "algebra", from: 2 })).toEqual([3])
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+      })
+
+      it("runs a new search when the text or filters change, or it's repeated", async () => {
+        respondWith(1, 2, 3)
+        respondWith(4, 5, 6)
+        respondWith(7, 8, 9)
+        respondWith(10, 11, 12)
+        const physics = {
+          text:         "physics",
+          activeFacets: { level: ["Graduate"] }
+        }
+
+        expect(await searchIds({ text: "algebra", from: 0 })).toEqual([1, 2])
+        expect(await searchIds({ text: "physics", from: 0 })).toEqual([4, 5])
+        expect(await searchIds({ ...physics, from: 0 })).toEqual([7, 8])
+        expect(await searchIds({ ...physics, from: 2 })).toEqual([9])
+        expect(await searchIds({ ...physics, from: 0 })).toEqual([10, 11])
+        expect(mockFetch).toHaveBeenCalledTimes(4)
+      })
+
+      it("requests every page when there's no search text", async () => {
+        respondWith(1, 2)
+        respondWith(3, 4)
+
+        expect(await searchIds({ from: 0 })).toEqual([1, 2])
+        expect(await searchIds({ from: 2 })).toEqual([3, 4])
+        expect(mockFetch).toHaveBeenCalledTimes(2)
       })
     })
 

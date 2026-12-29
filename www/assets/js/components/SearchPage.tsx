@@ -96,6 +96,7 @@ export default function SearchPage(props: SearchPageProps) {
       const allowedAggregations = relevantFacets.map(facet => facet[0])
 
       setRequestInFlight(true)
+      setSearchApiFailed(false)
       const newResults = await (learnSearch ? searchLearn : search)({
         text,
         from,
@@ -193,8 +194,9 @@ export default function SearchPage(props: SearchPageProps) {
     clearSearch,
     aggregations,
     // this is the 'loaded' value, which is what useCourseSearch uses
-    // to determine whether to fire off a request or not.
-    completedInitialLoad && !requestInFlight,
+    // to determine whether loadMore fires off a request or not. After a
+    // failed page, loading the next one would leave a gap.
+    completedInitialLoad && !requestInFlight && !searchApiFailed,
     getPageSizeFromUIParam,
     history
   )
@@ -390,8 +392,9 @@ export default function SearchPage(props: SearchPageProps) {
             {/* @ts-expect-error: react-infinite-scroller types are outdated for React 18; runtime is correct */}
             <InfiniteScroll
               hasMore={
+                !searchApiFailed &&
                 from + pageSize <
-                (learnSearch ? Math.min(total, LEARN_RESULT_WINDOW) : total)
+                  (learnSearch ? Math.min(total, LEARN_RESULT_WINDOW) : total)
               }
               loadMore={loadMore}
               initialLoad={false}
@@ -404,6 +407,16 @@ export default function SearchPage(props: SearchPageProps) {
                 aria-busy={requestInFlight}
                 aria-label="OpenCourseWare Search Results"
               >
+                {/* When loading more fails, the results so far stay. */}
+                {results.map((hit, idx) => (
+                  <SearchResult
+                    key={`${hit._source.title}_${idx}`}
+                    id={`search-result-${idx}`}
+                    index={idx}
+                    object={searchResultToLearningResource(hit._source)}
+                    layout={ui}
+                  />
+                ))}
                 {searchApiFailed ? (
                   <div className="no-results-found">
                     <span>
@@ -421,17 +434,7 @@ export default function SearchPage(props: SearchPageProps) {
                     <div className="no-results-found">
                       <span>No results found for your query</span>
                     </div>
-                  ) : (
-                    results.map((hit, idx) => (
-                      <SearchResult
-                        key={`${hit._source.title}_${idx}`}
-                        id={`search-result-${idx}`}
-                        index={idx}
-                        object={searchResultToLearningResource(hit._source)}
-                        layout={ui}
-                      />
-                    ))
-                  )
+                  ) : null
                 ) : (
                   <Loading />
                 )}

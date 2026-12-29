@@ -13,19 +13,29 @@ export const LEARN_SEARCH_FLAG = "ocw-www-search-learn-api"
 export const LEARN_SEARCH_FLAG_TIMEOUT_MS = 1500
 
 /**
- * Whether the search page should use MIT Learn's search, once PostHog has
- * loaded its flags. False when PostHog isn't set up, its flags fail to load
- * (e.g. blocked), or they take longer than `timeoutMs`. The page picks its
- * search once, so later flag reloads are ignored.
+ * Whether the search page should use MIT Learn's search. A visitor PostHog
+ * already has a flag value for, from an earlier page, gets it right away, so a
+ * changed flag reaches them one page load later. Otherwise this waits for
+ * PostHog to load its flags, and is false when they fail to load (e.g. blocked)
+ * or take longer than `timeoutMs`. The page picks its search once, so later
+ * flag reloads are ignored.
  */
 export async function shouldUseLearnSearch(
-  posthog: Pick<PostHog, "onFeatureFlags" | "isFeatureEnabled">,
+  posthog: Pick<PostHog, "__loaded" | "onFeatureFlags" | "isFeatureEnabled">,
   timeoutMs = LEARN_SEARCH_FLAG_TIMEOUT_MS
 ): Promise<boolean> {
+  // Without init() PostHog never calls back, so there's nothing to wait for.
+  if (!posthog.__loaded) {
+    return false
+  }
+  const storedValue = posthog.isFeatureEnabled(LEARN_SEARCH_FLAG)
+  if (storedValue !== undefined) {
+    return storedValue
+  }
+
   let unsubscribe = () => undefined as void
   const learnSearch = await new Promise<boolean>(resolve => {
     const timer = setTimeout(() => resolve(false), timeoutMs)
-    // PostHog calls back right away, with errorsLoading, when it isn't set up.
     unsubscribe = posthog.onFeatureFlags((_flags, _variants, context) => {
       clearTimeout(timer)
       resolve(

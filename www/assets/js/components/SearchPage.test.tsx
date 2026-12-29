@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import user from "@testing-library/user-event"
 import { act } from "react"
 import { search, searchLearn } from "../lib/api"
@@ -341,6 +341,45 @@ describe("SearchPage component", () => {
     const feed = screen.getByRole("feed")
     const searchResults = within(feed).getAllByRole("article")
     expect(searchResults.length).toBe(DEFAULT_UI_PAGE_SIZE)
+  })
+
+  test("clears the error from a failed search on the next search", async () => {
+    renderComponent()
+    await resolveSearch({ apiFailed: true })
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument()
+    expect(screen.queryAllByRole("article")).toHaveLength(0)
+
+    await user.type(screen.getByRole("searchbox"), "physics{Enter}")
+    expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument()
+    await resolveSearch()
+
+    expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole("article")).toHaveLength(DEFAULT_UI_PAGE_SIZE)
+  })
+
+  test("keeps the results so far when loading more fails, and stops there", async () => {
+    renderComponent()
+    const total = DEFAULT_UI_PAGE_SIZE * 5
+    await resolveSearch({ hits: { hits: mockGetResults(), total } })
+
+    // jsdom has no layout: the scroller must be told the list is visible, and
+    // then any scroll counts as reaching the end
+    const offsetParent = jest
+      .spyOn(HTMLElement.prototype, "offsetParent", "get")
+      .mockImplementation(function(this: HTMLElement) {
+        return this === document.body ? null : document.body
+      })
+    const scroll = () => act(async () => void fireEvent.scroll(window))
+    const searches = spySearch.mock.calls.length
+    await scroll()
+    expect(spySearch).toHaveBeenCalledTimes(searches + 1)
+    await resolveSearch({ apiFailed: true })
+
+    expect(screen.getAllByRole("article")).toHaveLength(DEFAULT_UI_PAGE_SIZE)
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument()
+    await scroll()
+    expect(spySearch).toHaveBeenCalledTimes(searches + 1)
+    offsetParent.mockRestore()
   })
 
   test("should show spinner during initial load", async () => {

@@ -6,7 +6,9 @@ import {
 } from "@mitodl/course-search-utils"
 import {
   buildLearnSearchUrl,
-  learnResponseToSearchResults
+  hasSearchText,
+  learnResponseToSearchResults,
+  LearnSearchResponse
 } from "./learn_search"
 
 /**
@@ -62,16 +64,32 @@ export const search = async (params: SearchQueryParams) =>
     })
   )
 
+/** The latest Learn text search, whose response holds all of its pages. */
+let latestTextSearch: { url: string; data: LearnSearchResponse } | null = null
+
 /**
  * Searches MIT Learn's search API, returning results in the same shape as
- * `search`.
+ * `search`. A text search is requested once, and its later pages are cut from
+ * that response. Asking Learn again can give a different order and number of
+ * results, which would repeat some courses and skip others.
  */
-export const searchLearn = async (params: SearchQueryParams) =>
-  fetchSearchResults(
+export const searchLearn = async (params: SearchQueryParams) => {
+  const url = buildLearnSearchUrl(params)
+  if (params.from && latestTextSearch?.url === url) {
+    return learnResponseToSearchResults(latestTextSearch.data, params)
+  }
+
+  return fetchSearchResults(
     params,
     () =>
-      fetch(buildLearnSearchUrl(params), {
+      fetch(url, {
         headers: new Headers({ Accept: "application/json" })
       }),
-    data => learnResponseToSearchResults(data, params)
+    (data: LearnSearchResponse) => {
+      if (hasSearchText(params)) {
+        latestTextSearch = { url, data }
+      }
+      return learnResponseToSearchResults(data, params)
+    }
   )
+}

@@ -17,53 +17,54 @@ const parse = (url: string) => {
   return { endpoint: `${origin}${pathname}`, query: searchParams }
 }
 
-const learnCourse = (overrides: Partial<LearnCourse> = {}): LearnCourse => ({
-  id:             1,
-  readable_id:    "5.95J+fall_2015",
-  title:          "Teaching College-Level Science and Engineering",
-  description:    "<p>How to&nbsp;teach.</p><p>Second paragraph.</p>",
-  image:          { url: "https://ocw.mit.edu/courses/5-95j-fall-2015/cover.jpg" },
-  ocw_topics:     ["Education", "Engineering"],
-  course_feature: ["Lecture Notes"],
-  course:         {
-    course_numbers: [
-      {
-        value:        "5.95J",
-        listing_type: "primary",
-        department:   { department_id: "5" }
-      },
-      {
-        value:        "18.094J",
-        listing_type: "cross-listed",
-        department:   { department_id: "18" }
-      },
-      {
-        value:        "2.978J",
-        listing_type: "cross-listed",
-        department:   { department_id: "2" }
-      }
-    ]
-  },
-  runs: [
-    {
-      id:          7,
-      slug:        "courses/5-95j-fall-2015",
-      published:   true,
-      semester:    "Fall",
-      year:        2015,
-      level:       [{ code: "graduate", name: "Graduate" }],
-      instructors: [
+/** A Learn course with only the fields the adapter reads. */
+const learnCourse = (overrides: Partial<LearnCourse> = {}) =>
+  ({
+    id:             1,
+    readable_id:    "5.95J+fall_2015",
+    title:          "Teaching College-Level Science and Engineering",
+    image:          { url: "https://ocw.mit.edu/courses/5-95j-fall-2015/cover.jpg" },
+    ocw_topics:     ["Education", "Engineering"],
+    course_feature: ["Lecture Notes"],
+    course:         {
+      course_numbers: [
         {
-          first_name: "Janet",
-          last_name:  "Rankin",
-          full_name:  "Dr. Janet Rankin"
+          value:        "5.95J",
+          listing_type: "primary",
+          department:   { department_id: "5" }
         },
-        { first_name: "Ann", last_name: "Lee", full_name: null }
+        {
+          value:        "18.094J",
+          listing_type: "cross-listed",
+          department:   { department_id: "18" }
+        },
+        {
+          value:        "2.978J",
+          listing_type: "cross-listed",
+          department:   { department_id: "2" }
+        }
       ]
-    }
-  ],
-  ...overrides
-})
+    },
+    runs: [
+      {
+        id:          7,
+        slug:        "courses/5-95j-fall-2015",
+        published:   true,
+        semester:    "Fall",
+        year:        2015,
+        level:       [{ code: "graduate", name: "Graduate" }],
+        instructors: [
+          {
+            first_name: "Janet",
+            last_name:  "Rankin",
+            full_name:  "Dr. Janet Rankin"
+          },
+          { first_name: "Ann", last_name: "Lee", full_name: null }
+        ]
+      }
+    ],
+    ...overrides
+  } as LearnCourse)
 
 const toLearningResource = (source: unknown) =>
   searchResultToLearningResource(source as LearningResourceResult)
@@ -109,8 +110,9 @@ describe("Learn search adapter", () => {
       expect(query.get("resource_type")).toBe("course")
       expect(query.get("q")).toBe("linear algebra")
       expect(query.get("hybrid_search")).toBe("true")
-      expect(query.get("offset")).toBe("20")
-      expect(query.get("limit")).toBe("10")
+      // Learn ignores these with search text, so every page has the same URL
+      expect(query.has("offset")).toBe(false)
+      expect(query.has("limit")).toBe(false)
       // "Music and Theater Arts" is an old open.mit.edu name with no Learn number
       expect(query.getAll("department")).toEqual(["18"])
       expect(query.getAll("level")).toEqual(["graduate", "noncredit"])
@@ -137,7 +139,7 @@ describe("Learn search adapter", () => {
       const { query } = parse(
         buildLearnSearchUrl({
           text:         "   ",
-          from:         0,
+          from:         100,
           size:         50,
           activeFacets: { type: [LearningResourceType.Course] }
         })
@@ -145,6 +147,7 @@ describe("Learn search adapter", () => {
 
       expect(query.has("q")).toBe(false)
       expect(query.has("hybrid_search")).toBe(false)
+      expect(query.get("offset")).toBe("100")
       expect(query.get("limit")).toBe("50")
     })
 
@@ -165,7 +168,7 @@ describe("Learn search adapter", () => {
 
   describe("learnResponseToSearchResults", () => {
     it("leaves out runs without a slug", () => {
-      const [run] = learnCourse().runs
+      const [run] = learnCourse().runs ?? []
       const results = learnResponseToSearchResults(
         {
           count:   2,
@@ -184,6 +187,34 @@ describe("Learn search adapter", () => {
       )
       expect(withSlug.url).toBe("/courses/5-95j-fall-2015/")
       expect(withoutSlug.url).toBeNull()
+    })
+
+    it("handles the nulls Learn's API allows", () => {
+      const [run] = learnCourse().runs ?? []
+      const results = learnResponseToSearchResults(
+        {
+          count:   3,
+          results: [
+            learnCourse({ runs: null, image: null, course_feature: null }),
+            learnCourse({ runs: [{ ...run, instructors: null }] }),
+            learnCourse({
+              course: {
+                course_numbers: [
+                  { value: "ES.1", listing_type: "primary", department: null }
+                ]
+              }
+            })
+          ]
+        },
+        { activeFacets: { department_name: ["Mathematics"] } }
+      )
+
+      const [noRuns, noInstructors, noDepartment] = results.hits.hits.map(hit =>
+        toLearningResource(hit._source)
+      )
+      expect(noRuns.url).toBeNull()
+      expect(noInstructors.instructors).toEqual([])
+      expect(noDepartment.coursenum).toBe("ES.1")
     })
 
     it("returns courses, counts and suggestions in the open.mit.edu shape", () => {
@@ -231,7 +262,6 @@ describe("Learn search adapter", () => {
         level:               ["Graduate"],
         instructors:         ["Dr. Janet Rankin", "Ann Lee"],
         topics:              [{ name: "Education" }, { name: "Engineering" }],
-        description:         "How to teach. Second paragraph.",
         course_feature_tags: ["Lecture Notes"]
       })
       expect(getCoverImageUrl(course)).toBe(
@@ -270,8 +300,18 @@ describe("Learn search adapter", () => {
       expect(ids(0, 2)).toEqual([1, 2])
       expect(ids(2, 2)).toEqual([3, 4])
       expect(ids(4, 2)).toEqual([5])
-      // a page Learn already cut is used as it is
       expect(ids(0, 10)).toEqual([1, 2, 3, 4, 5])
+      // nothing is left past the end, even when the whole list fits one page
+      expect(ids(10, 10)).toEqual([])
+    })
+
+    it("uses the page Learn cut when there's no search text", () => {
+      const results = learnResponseToSearchResults(
+        { count: 40, results: [21, 22].map(id => learnCourse({ id })) },
+        { text: " ", from: 20, size: 2 }
+      )
+
+      expect(results.hits.hits.map(hit => hit._source.id)).toEqual([21, 22])
     })
   })
 })

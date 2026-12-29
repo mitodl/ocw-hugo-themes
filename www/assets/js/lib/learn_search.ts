@@ -16,6 +16,11 @@ import {
   LearningResourceType,
   SearchQueryParams
 } from "@mitodl/course-search-utils"
+import type {
+  CourseNumber,
+  CourseResource,
+  LearningResourceRun
+} from "@mitodl/mit-learn-api-axios/v0"
 
 import departments from "../../../../base-theme/data/departments.json"
 import { OCW_PLATFORM } from "./constants"
@@ -61,25 +66,33 @@ const FROM_LEARN_VALUES: Record<string, Record<string, string>> = {
 }
 
 /**
- * The Learn API URL for a course search. Learn's vector search has no MIT
- * course number sort, so any sort the page asks for is left out.
+ * Whether a search has search text. With text, Learn's vector search ignores
+ * offset and limit and returns every match at once.
+ */
+export const hasSearchText = ({ text }: SearchQueryParams): boolean =>
+  Boolean(text?.trim())
+
+/**
+ * The Learn API URL for a course search. Every page of a text search has the
+ * same URL, since its one response holds them all. Learn's vector search has no
+ * MIT course number sort, so any sort the page asks for is left out.
  */
 export const buildLearnSearchUrl = (params: SearchQueryParams): string => {
   const { text, from, size, activeFacets = {}, aggregations = [] } = params
-  const searchText = text?.trim()
 
   const query = new URLSearchParams({
     platform:      "ocw",
     resource_type: "course"
   })
-  if (searchText) {
-    query.append("q", searchText)
+  if (text && hasSearchText(params)) {
+    query.append("q", text.trim())
     // Keyword and meaning-based matching together, as on learn.mit.edu.
     query.append("hybrid_search", "true")
-  }
-  query.append("offset", String(from ?? 0))
-  if (size) {
-    query.append("limit", String(size))
+  } else {
+    query.append("offset", String(from ?? 0))
+    if (size) {
+      query.append("limit", String(size))
+    }
   }
 
   Object.entries(activeFacets).forEach(([facet, values]) => {
@@ -112,42 +125,25 @@ interface LearnBucket {
   doc_count: number
 }
 
-interface LearnCourseNumber {
-  value: string
-  listing_type: string
-  department: { department_id: string } | null
+/**
+ * The generated type says every course number has a department, but Learn
+ * returns null for some.
+ */
+type LearnCourseNumber = Omit<CourseNumber, "department"> & {
+  department: CourseNumber["department"] | null
 }
 
-interface LearnRun {
-  id: number
-  slug: string | null
-  published: boolean
-  semester: string | null
-  year: number | null
-  level: { code: string; name: string }[]
-  instructors: {
-    first_name: string | null
-    last_name: string | null
-    full_name: string | null
-  }[]
+export type LearnCourse = Omit<CourseResource, "course"> & {
+  course: { course_numbers: LearnCourseNumber[] | null }
 }
 
-export interface LearnCourse {
-  id: number
-  readable_id: string
-  title: string
-  description: string | null
-  image: { url: string } | null
-  /** OCW's own topics, at every level. Learn's topics are in `topics`. */
-  ocw_topics: string[] | null
-  course_feature: string[] | null
-  course: { course_numbers: LearnCourseNumber[] } | null
-  runs: LearnRun[]
-}
-
-export interface LearnSearchResponse<Result> {
+/**
+ * Not the generated response type: that one calls `suggest` "suggestions", and
+ * its results can be any kind of resource, where we only ask for courses.
+ */
+export interface LearnSearchResponse {
   count: number
-  results: Result[]
+  results: LearnCourse[]
   metadata?: {
     aggregations?: Record<string, LearnBucket[]>
     suggest?: string[]
@@ -171,20 +167,6 @@ const toSitePath = (url: string | null | undefined): string => {
   } catch {
     return url
   }
-}
-
-/**
- * Learn's descriptions are HTML; open.mit.edu's were plain text, which is what
- * the result cards show. Parsing in an inert document runs no scripts.
- */
-const toPlainText = (html: string | null | undefined): string => {
-  if (!html) {
-    return ""
-  }
-  const spaced = html.replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, "$& ")
-  const text =
-    new DOMParser().parseFromString(spaced, "text/html").body.textContent ?? ""
-  return text.replace(/\s+/g, " ").trim()
 }
 
 /** Single-digit departments sort zero-padded ("6.006" as "06.006"), as MIT orders course numbers. */
@@ -215,22 +197,25 @@ const displayedCourseNumber = (
   return inSelectedDepartment ?? primary?.value ?? ""
 }
 
-/** A Learn course as an open.mit.edu course document, with the fields lib/search.ts reads. */
-const hasSlug = (run: LearnRun): run is LearnRun & { slug: string } =>
-  Boolean(run.slug)
+const hasSlug = (
+  run: LearningResourceRun
+): run is LearningResourceRun & { slug: string } => Boolean(run.slug)
 
+/**
+ * A Learn course as an open.mit.edu course document, with the fields the
+ * result cards show. Course cards have no description, so it's left out.
+ */
 const toCourseDocument = (
   course: LearnCourse,
   departmentNumbers: string[]
 ) => ({
-  id:                course.id,
-  object_type:       LearningResourceType.Course,
-  platform:          OCW_PLATFORM,
-  title:             course.title,
-  image_src:         toSitePath(course.image?.url),
-  short_description: toPlainText(course.description),
-  coursenum:         displayedCourseNumber(
-    course.course?.course_numbers ?? [],
+  id:          course.id,
+  object_type: LearningResourceType.Course,
+  platform:    OCW_PLATFORM,
+  title:       course.title,
+  image_src:   toSitePath(course.image?.url),
+  coursenum:   displayedCourseNumber(
+    course.course.course_numbers ?? [],
     departmentNumbers
   ),
   course_id:           course.readable_id,
@@ -238,14 +223,14 @@ const toCourseDocument = (
   course_feature_tags: course.course_feature ?? [],
   // The page links each card to a run's slug, so runs without one are left
   // out. A course with no runs left gets no link.
-  runs:                course.runs.filter(hasSlug).map(run => ({
+  runs:                (course.runs ?? []).filter(hasSlug).map(run => ({
     id:          run.id,
     slug:        run.slug,
     published:   run.published,
     semester:    run.semester,
     year:        run.year,
     level:       run.level.map(level => level.name),
-    instructors: run.instructors.map(
+    instructors: (run.instructors ?? []).map(
       instructor =>
         instructor.full_name ||
         [instructor.first_name, instructor.last_name].filter(Boolean).join(" ")
@@ -270,19 +255,21 @@ const toAggregations = (
       ])
   )
 
-/**
- * With search text, Learn's vector search ignores offset and limit and
- * returns every match at once, so the page's pages are cut from that.
- */
+/** The page's results: cut from a text search's full list, or all Learn sent. */
 const pageOfResults = (
   results: LearnCourse[],
-  { from = 0, size }: SearchQueryParams
-): LearnCourse[] =>
-  size && results.length > size ? results.slice(from, from + size) : results
+  params: SearchQueryParams
+): LearnCourse[] => {
+  if (!hasSearchText(params)) {
+    return results
+  }
+  const { from = 0, size } = params
+  return results.slice(from, size ? from + size : undefined)
+}
 
 /** Learn's response in the shape of an open.mit.edu search response. */
 export const learnResponseToSearchResults = (
-  data: LearnSearchResponse<LearnCourse>,
+  data: LearnSearchResponse,
   params: SearchQueryParams
 ) => {
   const departmentNumbers = (params.activeFacets?.department_name ?? [])
