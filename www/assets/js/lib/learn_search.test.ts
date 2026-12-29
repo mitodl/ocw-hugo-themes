@@ -228,6 +228,22 @@ describe("Learn search adapter", () => {
       expect(noDepartment.coursenum).toBe("ES.1")
     })
 
+    it("gives a course without a level a null level, as open.mit.edu does", () => {
+      const [run] = learnCourse().runs ?? []
+      const results = learnResponseToSearchResults(
+        {
+          count:   1,
+          results: [learnCourse({ runs: [{ ...run, level: [] }] })]
+        },
+        {}
+      )
+
+      const [course] = results.hits.hits.map(hit =>
+        toLearningResource(hit._source)
+      )
+      expect(course.level).toBeNull()
+    })
+
     it("returns courses, counts and suggestions in the open.mit.edu shape", () => {
       const results = learnResponseToSearchResults(
         {

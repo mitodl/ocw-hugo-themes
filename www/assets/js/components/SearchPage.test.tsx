@@ -382,6 +382,71 @@ describe("SearchPage component", () => {
     offsetParent.mockRestore()
   })
 
+  describe("when searches overlap", () => {
+    /** Submits a search, and returns a function that answers that search. */
+    const startSearch = async (text: string) => {
+      const searchInput = screen.getByRole("searchbox")
+      await user.clear(searchInput)
+      await user.type(searchInput, `${text}{Enter}`)
+      const resolveThisSearch = resolver
+      return (extraData = {}) =>
+        act(async () => {
+          resolveThisSearch(extraData)
+        })
+    }
+    const oneCourse = (title: string) => ({
+      hits: { hits: [{ _source: { ...makeCourseResult(), title } }], total: 1 }
+    })
+    const titles = () =>
+      screen
+        .queryAllByRole("article")
+        .map(card => card.querySelector(".course-title")?.textContent)
+
+    test.each([false, true])(
+      "only the newest changes the results and the URL (Learn search: %s)",
+      async learnSearch => {
+        const { history } = renderComponent("", learnSearch)
+        await resolveSearch()
+        const resolveOlder = await startSearch("older")
+        const resolveNewer = await startSearch("newer")
+
+        await resolveNewer(oneCourse("Newer course"))
+        await resolveOlder(oneCourse("Older course"))
+
+        expect(titles()).toEqual(["Newer course"])
+        expect(history.location.search).toBe("?q=newer")
+      }
+    )
+
+    test("an older search's failure isn't shown with the newest one's results", async () => {
+      renderComponent()
+      await resolveSearch()
+      const resolveOlder = await startSearch("older")
+      const resolveNewer = await startSearch("newer")
+
+      await resolveNewer(oneCourse("Newer course"))
+      await resolveOlder({ apiFailed: true })
+
+      expect(titles()).toEqual(["Newer course"])
+      expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument()
+    })
+
+    test("the page keeps loading until the newest is answered", async () => {
+      renderComponent()
+      await resolveSearch()
+      const resolveOlder = await startSearch("older")
+      const resolveNewer = await startSearch("newer")
+
+      await resolveOlder(oneCourse("Older course"))
+      expect(screen.getByRole("feed")).toHaveAttribute("aria-busy", "true")
+      expect(titles()).toEqual([])
+
+      await resolveNewer(oneCourse("Newer course"))
+      expect(screen.getByRole("feed")).toHaveAttribute("aria-busy", "false")
+      expect(titles()).toEqual(["Newer course"])
+    })
+  })
+
   test("should show spinner during initial load", async () => {
     renderComponent()
 

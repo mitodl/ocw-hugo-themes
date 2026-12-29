@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react"
+import { useState, useCallback, useRef } from "react"
 import InfiniteScroll from "react-infinite-scroller"
 import {
   Aggregations,
@@ -66,6 +66,8 @@ export default function SearchPage(props: SearchPageProps) {
   const [completedInitialLoad, setCompletedInitialLoad] = useState(false)
   const [searchApiFailed, setSearchApiFailed] = useState(false)
   const [requestInFlight, setRequestInFlight] = useState(false)
+  // Goes up by one with each search, so that a search can tell if it's the newest
+  const latestSearchId = useRef(0)
 
   const isResourceSearch = (activeFacets: Facets) => {
     return activeFacets.type?.includes(LearningResourceType.ResourceFile)
@@ -95,6 +97,7 @@ export default function SearchPage(props: SearchPageProps) {
         COURSE_FACETS
       const allowedAggregations = relevantFacets.map(facet => facet[0])
 
+      const searchId = ++latestSearchId.current
       setRequestInFlight(true)
       setSearchApiFailed(false)
       const newResults = await (learnSearch ? searchLearn : search)({
@@ -105,6 +108,12 @@ export default function SearchPage(props: SearchPageProps) {
         sort:         sort,
         aggregations: allowedAggregations
       })
+      if (searchId !== latestSearchId.current) {
+        // A newer search has started, and only that one may change the page.
+        // This one never finishes, because useCourseSearch puts a search in the
+        // URL when runSearch does.
+        return new Promise<void>(() => undefined)
+      }
       setRequestInFlight(false)
 
       if (newResults["apiFailed"]) {

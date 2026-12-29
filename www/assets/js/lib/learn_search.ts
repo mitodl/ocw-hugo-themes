@@ -243,7 +243,9 @@ const toCourseDocument = (
     published:   run.published,
     semester:    run.semester,
     year:        run.year,
-    level:       run.level.map(level => level.name),
+    // Null when there's none, as in open.mit.edu's results: cards put a "|"
+    // before any list, even an empty one.
+    level:       run.level.length > 0 ? run.level.map(level => level.name) : null,
     instructors: (run.instructors ?? []).map(
       instructor =>
         instructor.full_name ||
