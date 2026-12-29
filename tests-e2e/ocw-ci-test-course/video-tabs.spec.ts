@@ -344,6 +344,25 @@ test("Multi-lang resource shows language selector with English and French option
   await expect(langOptions.nth(1)).toHaveText("French")
 })
 
+test("Opening the download menu does not show the language selector", async ({
+  page,
+  siteAlias
+}) => {
+  const coursePage = new CoursePage(page, siteAlias)
+  await coursePage.goto(
+    "/resources/ocw_test_course_mit8_01f16_l26v02_360p_mp4",
+    { waitUntil: "domcontentloaded" }
+  )
+
+  await new VideoElement(page).openDownloads()
+
+  // Unlike toBeHidden, this fails if the bar is missing from the page
+  await expect(page.locator(".transcript-lang-bar")).toHaveCSS(
+    "display",
+    "none"
+  )
+})
+
 test("Clicking a language option updates the dropdown button label", async ({
   page,
   siteAlias

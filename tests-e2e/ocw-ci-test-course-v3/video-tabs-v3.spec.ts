@@ -31,6 +31,22 @@ test.describe("Course v3 video tab language selector", () => {
     await expect(langOptions.nth(1)).toHaveText("French")
   })
 
+  test("opening the download menu does not show the language selector", async ({
+    page,
+    siteAlias
+  }) => {
+    const course = new CoursePage(page, siteAlias)
+    await course.goto(MULTI_LANG_RESOURCE, { waitUntil: "domcontentloaded" })
+
+    await new VideoElement(page).openDownloads()
+
+    // Unlike toBeHidden, this fails if the bar is missing from the page
+    await expect(page.locator(".transcript-lang-bar")).toHaveCSS(
+      "display",
+      "none"
+    )
+  })
+
   test("clicking a language option updates the dropdown button label", async ({
     page,
     siteAlias
