@@ -18,6 +18,8 @@ type TestSiteAlias =
   | "course-offline"
   | "course-v3"
   | "course-v3-offline"
+  | "course-instructors"
+  | "course-v3-instructors"
   | "www"
 type TestSite = {
   name: string
@@ -67,6 +69,22 @@ const TEST_SITES: Record<TestSiteAlias, TestSite> = {
     contentDir: "ocw-ci-test-course",
     configPath: env.COURSE_V3_OFFLINE_HUGO_CONFIG_PATH,
     basePath:   "courses/o/ocw-ci-test-course-v3-offline"
+  },
+  /**
+   * A course that holds its instructors as its own content, so its build makes
+   * no static API request for them. See tests-e2e/jest/local-instructors.test.ts.
+   */
+  "course-instructors": {
+    name:       "ocw-ci-test-course-instructors",
+    contentDir: "ocw-ci-test-course-instructors",
+    configPath: env.COURSE_HUGO_CONFIG_PATH,
+    basePath:   "courses/ocw-ci-test-course-instructors"
+  },
+  "course-v3-instructors": {
+    name:       "ocw-ci-test-course-v3-instructors",
+    contentDir: "ocw-ci-test-course-instructors",
+    configPath: env.COURSE_V3_HUGO_CONFIG_PATH,
+    basePath:   "courses/o/ocw-ci-test-course-instructors"
   },
   www: {
     name:       "ocw-ci-test-www",

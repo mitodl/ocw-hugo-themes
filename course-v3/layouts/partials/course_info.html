@@ -1,10 +1,9 @@
 {{ $courseData := .context.Site.Data.course }} {{ $inPanel := .inPanel }} {{
 $isDesktopCourseDrawer := .isDesktopCourseDrawer | default false }}
 
-{{ $instructors := slice }}
-{{ with $courseData.instructors.content }}
-  {{ $instructors = partial "get_instructors.html" . }}
-{{ end }}
+{{ $instructorIds := slice }}
+{{ with $courseData.instructors }}{{ with .content }}{{ $instructorIds = . }}{{ end }}{{ end }}
+{{ $instructors := partial "get_instructors.html" $instructorIds }}
 
 {{ $departments := slice }}
 {{ with $courseData.department_numbers }}
