@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react"
+import { useState, useCallback, useRef } from "react"
 import InfiniteScroll from "react-infinite-scroller"
 import {
   Aggregations,
@@ -15,7 +15,8 @@ import SearchBox from "./SearchBox"
 import SearchFilterDrawer from "./SearchFilterDrawer"
 import Loading, { Spinner } from "./Loading"
 
-import { search } from "../lib/api"
+import { search, searchLearn } from "../lib/api"
+import { LEARN_RESULT_WINDOW } from "../lib/learn_search"
 import { searchResultToLearningResource } from "../lib/search"
 import {
   COURSENUM_SORT_FIELD,
@@ -48,10 +49,15 @@ interface Result {
 
 type SearchPageProps = {
   history: RouterHistory
+  /**
+   * Search MIT Learn's search API instead of open.mit.edu. Learn search covers
+   * courses only, so the Resources tab and the sort menu are hidden.
+   */
+  learnSearch?: boolean
 }
 
 export default function SearchPage(props: SearchPageProps) {
-  const { history } = props
+  const { history, learnSearch = false } = props
   const [results, setSearchResults] = useState<Result[]>([])
   const [aggregations, setAggregations] = useState<Aggregations>(new Map())
   const [suggestions, setSuggestions] = useState<string[]>([])
@@ -59,6 +65,8 @@ export default function SearchPage(props: SearchPageProps) {
   const [completedInitialLoad, setCompletedInitialLoad] = useState(false)
   const [searchApiFailed, setSearchApiFailed] = useState(false)
   const [requestInFlight, setRequestInFlight] = useState(false)
+  // Goes up by one with each search, so that a search can tell if it's the newest
+  const latestSearchId = useRef(0)
 
   const isResourceSearch = (activeFacets: Facets) => {
     return activeFacets.type?.includes(LearningResourceType.ResourceFile)
@@ -73,7 +81,11 @@ export default function SearchPage(props: SearchPageProps) {
       ui: any // eslint-disable-line @typescript-eslint/no-explicit-any
     ) => {
       activeFacets["offered_by"] = [OCW_PLATFORM]
-      if (activeFacets?.type && activeFacets.type.length > 1) {
+      if (learnSearch) {
+        // Learn search covers courses only. Links to the Resources tab
+        // (type=resourcefile) get the course search too.
+        activeFacets["type"] = [LearningResourceType.Course]
+      } else if (activeFacets?.type && activeFacets.type.length > 1) {
         // Default is LR_TYPE_ALL, don't want that here. course or resourcefile only
         activeFacets["type"] = [LearningResourceType.Course]
       }
@@ -84,8 +96,10 @@ export default function SearchPage(props: SearchPageProps) {
         COURSE_FACETS
       const allowedAggregations = relevantFacets.map(facet => facet[0])
 
+      const searchId = ++latestSearchId.current
       setRequestInFlight(true)
-      const newResults = await search({
+      setSearchApiFailed(false)
+      const newResults = await (learnSearch ? searchLearn : search)({
         text,
         from,
         activeFacets,
@@ -93,6 +107,12 @@ export default function SearchPage(props: SearchPageProps) {
         sort:         sort,
         aggregations: allowedAggregations
       })
+      if (searchId !== latestSearchId.current) {
+        // A newer search has started, and only that one may change the page.
+        // This one never finishes, because useCourseSearch puts a search in the
+        // URL when runSearch does.
+        return new Promise<void>(() => undefined)
+      }
       setRequestInFlight(false)
 
       if (newResults["apiFailed"]) {
@@ -137,7 +157,8 @@ export default function SearchPage(props: SearchPageProps) {
       setCompletedInitialLoad,
       setSuggestions,
       setRequestInFlight,
-      setSearchApiFailed
+      setSearchApiFailed,
+      learnSearch
     ]
   )
 
@@ -177,8 +198,9 @@ export default function SearchPage(props: SearchPageProps) {
     clearSearch,
     aggregations,
     // this is the 'loaded' value, which is what useCourseSearch uses
-    // to determine whether to fire off a request or not.
-    completedInitialLoad && !requestInFlight,
+    // to determine whether loadMore fires off a request or not. After a
+    // failed page, loading the next one would leave a gap.
+    completedInitialLoad && !requestInFlight && !searchApiFailed,
     getPageSizeFromUIParam,
     history
   )
@@ -212,9 +234,9 @@ export default function SearchPage(props: SearchPageProps) {
     [toggleFacets, activeFacets]
   )
 
-  const facetMap = isResourceSearch(activeFacets) ?
-    RESOURCE_FACETS :
-    COURSE_FACETS
+  // Learn search covers courses only, whatever the type in the URL.
+  const resourceSearch = !learnSearch && isResourceSearch(activeFacets)
+  const facetMap = resourceSearch ? RESOURCE_FACETS : COURSE_FACETS
   const pageSize = getPageSizeFromUIParam(ui)
   return (
     <div className="search-page w-100">
@@ -253,7 +275,7 @@ export default function SearchPage(props: SearchPageProps) {
           <div className="search-results-area col-12 col-lg-9 pb-2 pt-2 pr-lg-0">
             <div
               className={`search-toggle ${
-                isResourceSearch(activeFacets) ? "nofacet" : "facet"
+                resourceSearch ? "nofacet" : "facet"
               }`}
             >
               {!emptyOrNil(suggestions) ? (
@@ -291,28 +313,36 @@ export default function SearchPage(props: SearchPageProps) {
                 </div>
               ) : null}
               <ul className="nav pl-2 pb-2 d-flex flex-direction-row mb-1">
-                <li className="nav-item flex-grow-0">
-                  <button
-                    className={`nav-link search-nav ${
-                      isResourceSearch(activeFacets) ? "" : "active"
-                    }`}
-                    type="button"
-                    onClick={toggleResourceSearch(false)}
-                  >
-                    Courses
-                  </button>
-                </li>
-                <li className="nav-item flex-grow-0">
-                  <button
-                    className={`nav-link search-nav ${
-                      isResourceSearch(activeFacets) ? "active" : ""
-                    }`}
-                    type="button"
-                    onClick={toggleResourceSearch(true)}
-                  >
-                    Resources
-                  </button>
-                </li>
+                {learnSearch ? (
+                  <li className="nav-item flex-grow-0">
+                    <span className="nav-link search-nav active">Courses</span>
+                  </li>
+                ) : (
+                  <>
+                    <li className="nav-item flex-grow-0">
+                      <button
+                        className={`nav-link search-nav ${
+                          isResourceSearch(activeFacets) ? "" : "active"
+                        }`}
+                        type="button"
+                        onClick={toggleResourceSearch(false)}
+                      >
+                        Courses
+                      </button>
+                    </li>
+                    <li className="nav-item flex-grow-0">
+                      <button
+                        className={`nav-link search-nav ${
+                          isResourceSearch(activeFacets) ? "active" : ""
+                        }`}
+                        type="button"
+                        onClick={toggleResourceSearch(true)}
+                      >
+                        Resources
+                      </button>
+                    </li>
+                  </>
+                )}
                 <li
                   aria-live="polite"
                   aria-atomic="true"
@@ -325,7 +355,8 @@ export default function SearchPage(props: SearchPageProps) {
                     </span>
                   ) : null}
                 </li>
-                {!isResourceSearch(activeFacets) ? (
+                {/* Learn search can't sort by MIT course number or date. */}
+                {!learnSearch && !resourceSearch ? (
                   <li className="sort-nav-item nav-item d-flex align-items-center justify-content-end">
                     <label className="mb-0" htmlFor="sort-dropdown">
                       Sort by
@@ -364,7 +395,11 @@ export default function SearchPage(props: SearchPageProps) {
             </div>
             {/* @ts-expect-error: react-infinite-scroller types are outdated for React 18; runtime is correct */}
             <InfiniteScroll
-              hasMore={from + pageSize < total}
+              hasMore={
+                !searchApiFailed &&
+                from + pageSize <
+                  (learnSearch ? Math.min(total, LEARN_RESULT_WINDOW) : total)
+              }
               loadMore={loadMore}
               initialLoad={false}
               loader={
@@ -376,6 +411,16 @@ export default function SearchPage(props: SearchPageProps) {
                 aria-busy={requestInFlight}
                 aria-label="OpenCourseWare Search Results"
               >
+                {/* When loading more fails, the results so far stay. */}
+                {results.map((hit, idx) => (
+                  <SearchResult
+                    key={`${hit._source.title}_${idx}`}
+                    id={`search-result-${idx}`}
+                    index={idx}
+                    object={searchResultToLearningResource(hit._source)}
+                    layout={ui}
+                  />
+                ))}
                 {searchApiFailed ? (
                   <div className="no-results-found">
                     <span>
@@ -393,17 +438,7 @@ export default function SearchPage(props: SearchPageProps) {
                     <div className="no-results-found">
                       <span>No results found for your query</span>
                     </div>
-                  ) : (
-                    results.map((hit, idx) => (
-                      <SearchResult
-                        key={`${hit._source.title}_${idx}`}
-                        id={`search-result-${idx}`}
-                        index={idx}
-                        object={searchResultToLearningResource(hit._source)}
-                        layout={ui}
-                      />
-                    ))
-                  )
+                  ) : null
                 ) : (
                   <Loading />
                 )}

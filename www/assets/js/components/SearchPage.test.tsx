@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import user from "@testing-library/user-event"
 import { act } from "react"
-import { search } from "../lib/api"
+import { search, searchLearn } from "../lib/api"
 import { times } from "ramda"
 import {
   INITIAL_FACET_STATE,
@@ -31,10 +31,9 @@ const resolveSearch = (extraData = {}) =>
     resolver(extraData)
   })
 
-jest.mock("../lib/api", () => ({
-  __esModule: true,
-  search:     jest.fn(async () => {
-    return new Promise(resolve => {
+jest.mock("../lib/api", () => {
+  const mockSearch = async () =>
+    new Promise(resolve => {
       resolver = (extraData = {}) => {
         const results = mockGetResults()
         resolve({
@@ -43,9 +42,14 @@ jest.mock("../lib/api", () => ({
         })
       }
     })
-  })
-}))
+  return {
+    __esModule:  true,
+    search:      jest.fn(mockSearch),
+    searchLearn: jest.fn(mockSearch)
+  }
+})
 const spySearch = jest.mocked(search)
+const spySearchLearn = jest.mocked(searchLearn)
 
 const defaultCourseFacets = {
   ...INITIAL_FACET_STATE,
@@ -60,10 +64,12 @@ const defaultResourceFacets = {
 }
 
 describe("SearchPage component", () => {
-  const renderComponent = (searchParam = "") => {
+  const renderComponent = (searchParam = "", learnSearch = false) => {
     const initialEntry: InitialEntry = { search: searchParam }
     const history = createMemoryHistory({ initialEntries: [initialEntry] })
-    const result = render(<SearchPage history={history} />)
+    const result = render(
+      <SearchPage history={history} learnSearch={learnSearch} />
+    )
     return { ...result, history }
   }
 
@@ -337,6 +343,110 @@ describe("SearchPage component", () => {
     expect(searchResults.length).toBe(DEFAULT_UI_PAGE_SIZE)
   })
 
+  test("clears the error from a failed search on the next search", async () => {
+    renderComponent()
+    await resolveSearch({ apiFailed: true })
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument()
+    expect(screen.queryAllByRole("article")).toHaveLength(0)
+
+    await user.type(screen.getByRole("searchbox"), "physics{Enter}")
+    expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument()
+    await resolveSearch()
+
+    expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole("article")).toHaveLength(DEFAULT_UI_PAGE_SIZE)
+  })
+
+  test("keeps the results so far when loading more fails, and stops there", async () => {
+    renderComponent()
+    const total = DEFAULT_UI_PAGE_SIZE * 5
+    await resolveSearch({ hits: { hits: mockGetResults(), total } })
+
+    // jsdom has no layout: the scroller must be told the list is visible, and
+    // then any scroll counts as reaching the end
+    const offsetParent = jest
+      .spyOn(HTMLElement.prototype, "offsetParent", "get")
+      .mockImplementation(function(this: HTMLElement) {
+        return this === document.body ? null : document.body
+      })
+    const scroll = () => act(async () => void fireEvent.scroll(window))
+    const searches = spySearch.mock.calls.length
+    await scroll()
+    expect(spySearch).toHaveBeenCalledTimes(searches + 1)
+    await resolveSearch({ apiFailed: true })
+
+    expect(screen.getAllByRole("article")).toHaveLength(DEFAULT_UI_PAGE_SIZE)
+    expect(screen.getByText(/Something went wrong/)).toBeInTheDocument()
+    await scroll()
+    expect(spySearch).toHaveBeenCalledTimes(searches + 1)
+    offsetParent.mockRestore()
+  })
+
+  describe("when searches overlap", () => {
+    /** Submits a search, and returns a function that answers that search. */
+    const startSearch = async (text: string) => {
+      const searchInput = screen.getByRole("searchbox")
+      await user.clear(searchInput)
+      await user.type(searchInput, `${text}{Enter}`)
+      const resolveThisSearch = resolver
+      return (extraData = {}) =>
+        act(async () => {
+          resolveThisSearch(extraData)
+        })
+    }
+    const oneCourse = (title: string) => ({
+      hits: { hits: [{ _source: { ...makeCourseResult(), title } }], total: 1 }
+    })
+    const titles = () =>
+      screen
+        .queryAllByRole("article")
+        .map(card => card.querySelector(".course-title")?.textContent)
+
+    test.each([false, true])(
+      "only the newest changes the results and the URL (Learn search: %s)",
+      async learnSearch => {
+        const { history } = renderComponent("", learnSearch)
+        await resolveSearch()
+        const resolveOlder = await startSearch("older")
+        const resolveNewer = await startSearch("newer")
+
+        await resolveNewer(oneCourse("Newer course"))
+        await resolveOlder(oneCourse("Older course"))
+
+        expect(titles()).toEqual(["Newer course"])
+        expect(history.location.search).toBe("?q=newer")
+      }
+    )
+
+    test("an older search's failure isn't shown with the newest one's results", async () => {
+      renderComponent()
+      await resolveSearch()
+      const resolveOlder = await startSearch("older")
+      const resolveNewer = await startSearch("newer")
+
+      await resolveNewer(oneCourse("Newer course"))
+      await resolveOlder({ apiFailed: true })
+
+      expect(titles()).toEqual(["Newer course"])
+      expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument()
+    })
+
+    test("the page keeps loading until the newest is answered", async () => {
+      renderComponent()
+      await resolveSearch()
+      const resolveOlder = await startSearch("older")
+      const resolveNewer = await startSearch("newer")
+
+      await resolveOlder(oneCourse("Older course"))
+      expect(screen.getByRole("feed")).toHaveAttribute("aria-busy", "true")
+      expect(titles()).toEqual([])
+
+      await resolveNewer(oneCourse("Newer course"))
+      expect(screen.getByRole("feed")).toHaveAttribute("aria-busy", "false")
+      expect(titles()).toEqual(["Newer course"])
+    })
+  })
+
   test("should show spinner during initial load", async () => {
     renderComponent()
 
@@ -363,5 +473,91 @@ describe("SearchPage component", () => {
       .getByText("Filters")
       .closest(".active-search-filters")
     expect(filterSection).toBeInTheDocument()
+  })
+  test("searches open.mit.edu by default", async () => {
+    renderComponent()
+    await resolveSearch()
+
+    expect(spySearch).toHaveBeenCalledTimes(1)
+    expect(spySearchLearn).not.toHaveBeenCalled()
+  })
+
+  test.each([false, true])(
+    "keeps OCW's topics and drops others (Learn search: %s)",
+    async learnSearch => {
+      renderComponent(
+        serializeSearchParams({ activeFacets: { topics: ["AI", "Science"] } }),
+        learnSearch
+      )
+      await resolveSearch()
+
+      const spy = learnSearch ? spySearchLearn : spySearch
+      expect(spy.mock.calls[0][0].activeFacets?.topics).toEqual(["Science"])
+    }
+  )
+
+  describe("with Learn search", () => {
+    const renderLearnSearch = (searchParam = "") =>
+      renderComponent(searchParam, true)
+
+    test("searches MIT Learn instead of open.mit.edu", async () => {
+      renderLearnSearch(serializeSearchParams({ text: "physics" }))
+      await resolveSearch()
+
+      expect(spySearch).not.toHaveBeenCalled()
+      expect(spySearchLearn).toHaveBeenCalledTimes(1)
+      expect(spySearchLearn.mock.calls[0][0]).toEqual({
+        text:         "physics",
+        from:         0,
+        size:         DEFAULT_UI_PAGE_SIZE,
+        activeFacets: defaultCourseFacets,
+        aggregations: [
+          "department_name",
+          "level",
+          "topics",
+          "course_feature_tags"
+        ],
+        sort: null
+      })
+      expect(screen.getAllByRole("article").length).toBe(DEFAULT_UI_PAGE_SIZE)
+    })
+
+    test("searches courses for links to the Resources tab", async () => {
+      renderLearnSearch(
+        serializeSearchParams({
+          text:         "fourier",
+          activeFacets: { type: [LearningResourceType.ResourceFile] }
+        })
+      )
+      await resolveSearch()
+
+      expect(spySearchLearn.mock.calls[0][0].activeFacets?.type).toEqual([
+        LearningResourceType.Course
+      ])
+      expect(spySearchLearn.mock.calls[0][0].aggregations).toEqual([
+        "department_name",
+        "level",
+        "topics",
+        "course_feature_tags"
+      ])
+      expect(
+        screen.queryByRole("button", { name: "Resources" })
+      ).not.toBeInTheDocument()
+    })
+
+    test("has no sort menu, since Learn can't sort by MIT course number or date", async () => {
+      renderLearnSearch(
+        serializeSearchParams({
+          sort: {
+            field:  "department_course_numbers.sort_coursenum",
+            option: "asc"
+          }
+        })
+      )
+      await resolveSearch()
+
+      expect(screen.queryByText("Sort by")).not.toBeInTheDocument()
+      expect(screen.queryByRole("combobox")).not.toBeInTheDocument()
+    })
   })
 })

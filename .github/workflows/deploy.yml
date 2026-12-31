@@ -71,7 +71,19 @@ jobs:
           LEARN_AI_SYLLABUS_ENDPOINT: ${{ secrets.LEARN_AI_SYLLABUS_ENDPOINT }}
           MIT_LEARN_BASE_URL: ${{ secrets.MIT_LEARN_BASE_URL }}
           MIT_LEARN_API_BASE_URL: ${{ secrets.MIT_LEARN_API_BASE_URL }}
-          SEARCH_API_URL: ${{ secrets.SEARCH_API_URL }}
+          # Production open.mit.edu: the RC search the secret points at is
+          # offline. Previews need test-qa.ocw.mit.edu in its CORS allowlist.
+          SEARCH_API_URL: https://open.mit.edu/api/v0/search/
+          # The www search page prefixes course image paths with it
+          RESOURCE_BASE_URL: ${{ secrets.RESOURCE_BASE_URL }}
+          # PostHog's QA project (the one live-qa.ocw.mit.edu uses), so previews
+          # can read feature flags. Its project key is public, so it's a repo
+          # variable; PostHog stays off while the variable is unset.
+          POSTHOG_ENABLED: "true"
+          POSTHOG_ENV: preview
+          POSTHOG_API_HOST: https://ph.ol.mit.edu
+          POSTHOG_UI_HOST: https://us.posthog.com
+          POSTHOG_PROJECT_API_KEY: ${{ vars.POSTHOG_PROJECT_API_KEY }}
 
       - name: Run the www hugo build
         run: (cd ../ocw-www; hugo --config "$GITHUB_WORKSPACE/ocw-hugo-projects/ocw-www/config.yaml" --destination "$PREVIEW_DIR" --baseURL "$PREVIEW_PATH/" --themesDir ../ocw-hugo-themes)
