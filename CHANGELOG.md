@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2026.12.31.1] - 2026-12-31
+
+### Changes
+
+- **Run the www search page on MIT Learn's search API** (#1940) by 87228907+zawan-ila@users.noreply.github.com
+- **chore: remove the Music department facet aliasing** (#1947) by 87228907+zawan-ila@users.noreply.github.com
+
 ## [2026.12.21.1] - 2026-12-21
 
 ### Changes
