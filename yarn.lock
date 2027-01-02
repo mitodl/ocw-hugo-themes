@@ -3335,29 +3335,32 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@posthog/browser-common@npm:^0.5.0":
-  version: 0.5.0
-  resolution: "@posthog/browser-common@npm:0.5.0"
+"@posthog/browser-common@npm:^0.17.1":
+  version: 0.17.1
+  resolution: "@posthog/browser-common@npm:0.17.1"
   dependencies:
-    "@posthog/core": "npm:^1.47.0"
-    "@posthog/types": "npm:^1.402.2"
-  checksum: 10c0/727001077dcd5603af76fa41c296503bf56393a5ed9ec49a476ca581b1278931271515f6e8736f4d49ee6b9afc36f4bfb3190219abf537ccef1233cd9c8e7c7d
+    "@posthog/core": "npm:^1.75.0"
+    "@posthog/types": "npm:^1.430.3"
+    dompurify: "npm:^3.5.0"
+    fflate: "npm:^0.4.8"
+    preact: "npm:^10.29.3"
+  checksum: 10c0/134edd85446e8d76ed186f709ce711d77140c697041a3d38c89654f5cdbcf5bc2cb3ecd49991cf79f88de4a31810b037d188dda30adf47b155f9e262a429b838
   languageName: node
   linkType: hard
 
-"@posthog/core@npm:^1.47.0, @posthog/core@npm:^1.48.1":
-  version: 1.48.1
-  resolution: "@posthog/core@npm:1.48.1"
+"@posthog/core@npm:^1.75.0":
+  version: 1.75.0
+  resolution: "@posthog/core@npm:1.75.0"
   dependencies:
-    "@posthog/types": "npm:^1.404.1"
-  checksum: 10c0/f5449c2db20995bc4a6b9458a886f322489d3aaa06fdfc31881f05467d672bb7032844ba974f5342421e674516effc599776e88c9208d2c0649888b2dbcb874a
+    "@posthog/types": "npm:^1.430.2"
+  checksum: 10c0/c1e3106377337707a2668e30dbfb6629235b812870220faa07cb4322c3227f0e13506e011d8da510cf85597148f0d1451d92a20fc8de2fcfb97a8522e9939449
   languageName: node
   linkType: hard
 
-"@posthog/types@npm:^1.402.2, @posthog/types@npm:^1.404.1":
-  version: 1.404.1
-  resolution: "@posthog/types@npm:1.404.1"
-  checksum: 10c0/384ede66371a44502475ba3209f702d02d84defa7824e59bd793fb0eb6929496d5a3838586b375f4c7d5414795503407d82af7eee47ccaff479a2aa0c0197340
+"@posthog/types@npm:^1.430.2, @posthog/types@npm:^1.430.3":
+  version: 1.430.3
+  resolution: "@posthog/types@npm:1.430.3"
+  checksum: 10c0/492f16cf02af811ff3ae0991755865ecb7fa8c369b8abb175400646c517811c7077ed751c06cc9f94cbbadbde143cac3cd055b9a4afdb0691d59ce2a0d9b3c91
   languageName: node
   linkType: hard
 
@@ -8075,15 +8078,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dompurify@npm:^3.4.13":
-  version: 3.4.13
-  resolution: "dompurify@npm:3.4.13"
+"dompurify@npm:^3.5.0":
+  version: 3.5.3
+  resolution: "dompurify@npm:3.5.3"
   dependencies:
     "@types/trusted-types": "npm:^2.0.7"
   dependenciesMeta:
     "@types/trusted-types":
       optional: true
-  checksum: 10c0/9c2a1a71e1a1d8b77953db7a39ffc935ef4ed4f10fe40770232128c2cbfd4c3dc677d3d7bae51eb24cc52d9ff3548612dc540ecb4343e89b26e809d2be2e0cfe
+  checksum: 10c0/39ca7af07973348756b3ffe3a7cc009f0e688d38184db164a958e8dfd65ebf59c748752bc3db442e2ea0f4248420b6ed33ab970a0f16b4057fde186faacb1942
   languageName: node
   linkType: hard
 
@@ -9259,6 +9262,13 @@ __metadata:
   version: 2.0.6
   resolution: "fast-levenshtein@npm:2.0.6"
   checksum: 10c0/111972b37338bcb88f7d9e2c5907862c280ebf4234433b95bc611e518d192ccb2d38119c4ac86e26b668d75f7f3894f4ff5c4982899afced7ca78633b08287c4
+  languageName: node
+  linkType: hard
+
+"fast-sha256@npm:^1.3.0":
+  version: 1.3.0
+  resolution: "fast-sha256@npm:1.3.0"
+  checksum: 10c0/87f9e4baa7639576cf60a2b6235c9f436e1a1c52323abbd8a705b5bea8355500acf176f2aed0c14f2ecd6d6007e26151461bab2f27b8953bcca8d9d6b76a86e4
   languageName: node
   linkType: hard
 
@@ -15332,20 +15342,28 @@ __metadata:
   linkType: hard
 
 "posthog-js@npm:^1.225.0":
-  version: 1.417.1
-  resolution: "posthog-js@npm:1.417.1"
+  version: 1.469.0
+  resolution: "posthog-js@npm:1.469.0"
   dependencies:
-    "@posthog/browser-common": "npm:^0.5.0"
-    "@posthog/core": "npm:^1.48.1"
-    "@posthog/types": "npm:^1.404.1"
+    "@posthog/browser-common": "npm:^0.17.1"
+    "@posthog/core": "npm:^1.75.0"
+    "@posthog/types": "npm:^1.430.3"
     core-js: "npm:^3.49.0"
-    dompurify: "npm:^3.4.13"
+    dompurify: "npm:^3.5.0"
+    fast-sha256: "npm:^1.3.0"
     fflate: "npm:^0.4.8"
     preact: "npm:^10.29.3"
-    query-selector-shadow-dom: "npm:^1.0.1"
-    web-vitals: "npm:^5.3.0"
-    web-vitals-soft-navs: "npm:web-vitals@6.0.0"
-  checksum: 10c0/f71c9c68f24b07ef1c90622d1057c93b058e0d9e04782b7b6d82ddb3888f1198dd26e751d2c773bad3fa2ada64fc80dc41161bdc39adb323d600ff3f6f4fcf1f
+    web-vitals: "npm:^6.2.1"
+    web-vitals-soft-navs: "npm:web-vitals@6.2.1"
+  peerDependencies:
+    "@types/react": ">=16.8.0"
+    react: ">=16.8.0"
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    react:
+      optional: true
+  checksum: 10c0/4cd1a3729924efe40a33bfd6bce1b5a9dc88f49c734fb32473e04966bbb80fd10c066622f66d9e37a67cb759d65a1f7793f3308c798891467ff299c618c2694b
   languageName: node
   linkType: hard
 
@@ -15664,13 +15682,6 @@ __metadata:
   dependencies:
     side-channel: "npm:^1.1.0"
   checksum: 10c0/646110124476fc9acf3c80994c8c3a0600cbad06a4ede1c9e93341006e8426d64e85e048baf8f0c4995f0f1bf0f37d1f3acc5ec1455850b81978792969a60ef6
-  languageName: node
-  linkType: hard
-
-"query-selector-shadow-dom@npm:^1.0.1":
-  version: 1.0.1
-  resolution: "query-selector-shadow-dom@npm:1.0.1"
-  checksum: 10c0/f36de03f170ff1da69c3eecfa7f8b01e450a46dd266c921e17f36076ec59862eee00179489f30cb17c118bb56e868436578c01ea66f671fb358750d6ae474125
   languageName: node
   linkType: hard
 
@@ -19032,17 +19043,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"web-vitals-soft-navs@npm:web-vitals@6.0.0":
-  version: 6.0.0
-  resolution: "web-vitals@npm:6.0.0"
-  checksum: 10c0/2388ab2a760c112f083993db78ebd39b78590a74c75d7b4d446724b49b6b29e52fecf745db2f907d902f2ffedb4243023f4c01ed337864143145d9f3535c6dc0
+"web-vitals-soft-navs@npm:web-vitals@6.2.1":
+  version: 6.2.1
+  resolution: "web-vitals@npm:6.2.1"
+  checksum: 10c0/6f5cfb5875f6164898ea1097067a8ab29ed6fbd9ad38ac7ea519c110bf1d38a441a5b1e38d18f3afd17c62f9aaa88b6bac3b719bd8e29660f6d939bc12640508
   languageName: node
   linkType: hard
 
-"web-vitals@npm:^5.3.0":
-  version: 5.3.0
-  resolution: "web-vitals@npm:5.3.0"
-  checksum: 10c0/a073c024d791bfac7a92f82607999b45be978ef3070f642f3cdd94c50d3e1651cf62b2475039248256b2d84651e16fa9bdcaa4b03f31af8bfeefb05832298b97
+"web-vitals@npm:^6.2.1":
+  version: 6.2.3
+  resolution: "web-vitals@npm:6.2.3"
+  checksum: 10c0/d7db74ab8503f069db0f697b1b1318670062616a1b46464abde98dc599ffbf71c0080f39bfe739ed122da12f6980fe882d471e86a78fedad61a4bfa1abffa32c
   languageName: node
   linkType: hard
 
